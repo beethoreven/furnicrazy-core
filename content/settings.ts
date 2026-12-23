@@ -1,5 +1,6 @@
 import { allHouses } from './houses.ts';
-import { allModes } from './modes.ts';
+import type { Mode } from '../src/model.ts';
+import { allModes, modeById } from './modes.ts';
 
 interface Shared {
   id: string;
@@ -11,8 +12,8 @@ export type RoomSetting =
   | (Shared & { kind: 'number'; least: number; most: number; step: number; usual: number });
 export type SettingValue = string | number;
 
-/** The house that the players of a room brought themselves. */
-export const OWN_HOUSE = 'own';
+/** Chosen for whatever the players of a room brought themselves: a house, or tuned numbers. */
+export const OWN = 'own';
 
 export const roomSettings: RoomSetting[] = [
   {
@@ -24,9 +25,26 @@ export const roomSettings: RoomSetting[] = [
   },
   { id: 'house', name: '房子', kind: 'choice', usual: allHouses[0]!.id, options: allHouses.map((h) => ({ value: h.id, name: h.name })) },
   { id: 'furniture', name: '傢俱總數（真的加假的）', kind: 'number', least: 10, most: 40, step: 2, usual: 30 },
+  {
+    id: 'minutes',
+    name: '時間限制',
+    kind: 'choice',
+    usual: '0',
+    options: [
+      { value: '0', name: '不限' },
+      ...['3', '5', '8', '12'].map((m) => ({ value: m, name: `${m} 分鐘`, about: '時間到的時候，還沒被打壞的人並列第一。' })),
+    ],
+  },
+  { id: 'numbers', name: '傢俱數值', kind: 'choice', usual: 'published', options: [{ value: 'published', name: '正式的' }] },
 ];
 
 export const usualSettings = (): Record<string, SettingValue> => Object.fromEntries(roomSettings.map((s) => [s.id, s.usual]));
+
+/** The mode of a match as the room has set it up. */
+export function modeFor(settings: Record<string, SettingValue>): Mode {
+  const mode = modeById(String(settings.mode));
+  return { ...mode, furniture: Number(settings.furniture ?? mode.furniture), seconds: Number(settings.minutes ?? 0) * 60 || null };
+}
 
 /** The nearest allowed value, or null if there is none. */
 export function allowedValue(id: string, value: SettingValue): SettingValue | null {

@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "es2024", "module": "nodenext", "moduleResolution": "nodenext", "lib": ["es2024"], "types": ["node"],
-    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "exactOptionalPropertyTypes": false,
+    "resolveJsonModule": true, "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "exactOptionalPropertyTypes": false,
     "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true, "skipLibCheck": true, "noEmit": true
   },
   "include": ["src", "content", "protocol", "test"]

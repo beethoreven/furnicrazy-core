@@ -119,7 +119,7 @@ function blindTarget(world: World, rules: Rules, viewer: Body): Mover | null {
 
 /** Everything that can block this viewer's sight, nearest first. `outlines` are those of all other bodies on the storey. */
 export function blockersFor(world: World, rules: Rules, viewer: Body, eye: Eye, outlines: Blocker[]): Blocker[] {
-  const range = rules.mode.sightRadius;
+  const range = rules.kinds[viewer.kind]!.sight;
   const blind = blindTarget(world, rules, viewer);
   // Floors keep storeys apart: nothing is seen, or in the way, on any but one's own.
   const storey = storeyOf(world.storeys, viewer.z);

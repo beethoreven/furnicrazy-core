@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import type { Numbers } from '../content/tuning.ts';
 import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 1;
-export const CORE_VERSION = '0.1.0';
+export const PROTOCOL = 2;
+export const CORE_VERSION = '0.2.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -37,6 +38,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('setting'), id: kind, value: z.union([z.number(), z.string().max(32)]) }),
   z.strictObject({ t: z.literal('start') }),
   z.strictObject({ t: z.literal('lobby') }),
+  /** Leaves for good, not to be mistaken for a lost connection. */
+  z.strictObject({ t: z.literal('leave') }),
   z.strictObject({ t: z.literal('chat'), text: z.string().max(400) }),
   z.strictObject({
     t: z.literal('in'),
@@ -100,8 +103,11 @@ export type ServerMessage =
       settings: Record<string, number | string>;
       pick: string;
       ownHouse: string | null;
+      /** Name of the tuned numbers that the host brought. */
+      ownNumbers: string | null;
     }
-  | { t: 'start'; scene: SceneFile; mode: string; hz: number; ticksPerSnapshot: number }
+  /** Everything a client needs to run the same rules. */
+  | { t: 'start'; scene: SceneFile; mode: string; seconds: number | null; numbers: Numbers; hz: number; ticksPerSnapshot: number }
   | Snapshot
   /** Somebody's furniture broke. */
   | { t: 'out'; player: number; left: number }

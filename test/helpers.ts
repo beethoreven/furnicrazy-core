@@ -15,10 +15,11 @@ import {
   type Rules,
 } from '../src/index.ts';
 
-export const rules = makeRules();
+/** Tests count on the numbers in the files, whatever has been published since. */
+export const rules = makeRules(classic, {});
 /** The rules of another mode, without its end. */
 export const endlessRules = (mode: Mode) => {
-  const r = makeRules(mode);
+  const r = makeRules(mode, {});
   for (const v of Object.values(r.victories)) r.victories[v.name] = { ...v, decide: () => null };
   return r;
 };

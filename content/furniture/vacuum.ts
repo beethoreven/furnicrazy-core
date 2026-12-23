@@ -139,8 +139,8 @@ export const vacuum: Furniture = {
         move: 0.4,
         anchored: true,
         each: [
-          { use: 'attack.hit', with: { area: { kind: 'cone', range: 2.5, cosine: 0.82 }, pull: 300 } },
-          { use: 'attack.hit', with: { area: { kind: 'cone', range: 0.9, cosine: 0.5 }, damage: 7, again: 0.4 } },
+          { use: 'attack.hit', name: 'suck', with: { area: { kind: 'cone', range: 2.5, cosine: 0.82 }, pull: 300 } },
+          { use: 'attack.hit', name: 'grind', with: { area: { kind: 'cone', range: 0.9, cosine: 0.5 }, damage: 7, again: 0.4 } },
         ],
       },
       { name: 'recovery', seconds: 0.4, move: 0.5 },

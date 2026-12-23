@@ -68,7 +68,7 @@ const byLooks = (a: SeenBody, b: SeenBody) => (a.kind < b.kind ? -1 : a.kind > b
 
 /** Everything one player may know. What is not in here must not reach that player in any form. */
 export function viewOf(world: World, rules: Rules, viewer: Body): View {
-  const range = rules.mode.sightRadius;
+  const range = rules.kinds[viewer.kind]!.sight;
   const eye = eyeOf(viewer, rules.kinds[viewer.kind]!);
   const storey = storeyOf(world.storeys, viewer.z);
   const here = (z: number) => storeyOf(world.storeys, z) === storey;

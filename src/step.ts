@@ -32,8 +32,10 @@ export function step(world: World, rules: Rules, intents: ReadonlyMap<number, In
   admitPeople(world, rules, (kind, id, x, y, z) => makeBody(rules.kinds[kind]!, id, x, y, z, '', [1, 0], null));
   settleDamage(world, rules);
   const { use, with: params } = rules.mode.victory;
-  world.winners = rules.victories[use]!.decide(world, params);
+  world.winners = rules.victories[use]!.decide(world, params) ?? (timeIsUp(world, rules) ? world.bodies.filter((b) => b.actor).map((b) => b.id) : null);
 }
+
+const timeIsUp = (world: World, { mode }: Rules) => mode.seconds !== null && world.tick >= mode.seconds * world.hz;
 
 function act(world: World, rules: Rules, body: Body, intent: Intent | undefined) {
   const actor = body.actor!;

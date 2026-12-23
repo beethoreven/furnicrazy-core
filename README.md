@@ -15,8 +15,9 @@
 | `protocol` | 伺服器和網頁之間的訊息格式 |
 | `test` | 自動測試 |
 
-- **規則不認識任何一件傢俱。** 新增傢俱只加一個檔案，並列入 `content/index.ts`。`ready` 是 `false` 的傢俱不會出現在對戰裡。
+- **規則不認識任何一件傢俱。** 新增傢俱只加一個檔案，並列入 `content/characters.ts`。`ready` 是 `false` 的傢俱不會出現在對戰裡。
 - **躲著的玩家和假傢俱是同一種東西。** `viewOf` 算出一位玩家可以知道的全部資訊，兩者的欄位完全相同。`key` 只能留在伺服器，送出前要換成每位玩家各自的代號。
+- **數值可以不改程式就調整。** `content/tuning.ts` 從每件傢俱的檔案列出所有可以調的數值，附名稱、單位和上下限。`makeRules(玩法, 數值)` 把改過的數值疊上去。所有人用的正式數值在 `content/tuning.json`，只寫跟檔案不同的部分；遊戲伺服器會直接讀 GitHub 上最新的這一份，改了不用發新版。
 - **同樣的種子得到同樣的對戰。** 世界狀態是單純的資料，複製成 JSON 之後可以繼續執行。
 
 ## 架設 SOP
@@ -33,7 +34,7 @@ npm run build
 
 `npm run build` 產生 `dist`，伺服器和網頁用的是這一份。
 
-發布：改 `package.json` 的版本，推送同名的標籤（例如 `v0.2.0`）。GitHub Actions 會測試、建置，並把套件放到該版本的 Release。
+發布：改 `package.json` 的版本和 `protocol/index.ts` 的 `CORE_VERSION`，推送同名的標籤（例如 `v0.2.0`）。GitHub Actions 會測試、建置，並把套件放到該版本的 Release。
 
 ---
 
@@ -54,8 +55,9 @@ This package touches no screen, network or clock, so the same code runs on the s
 | `protocol` | Messages between server and web client |
 | `test` | Automated tests |
 
-- **The rules know no particular furniture.** Adding a piece takes one file and one line in `content/index.ts`. Furniture with `ready: false` never appears in a match.
+- **The rules know no particular furniture.** Adding a piece takes one file and one line in `content/characters.ts`. Furniture with `ready: false` never appears in a match.
 - **A hidden player and a decoy are the same kind of thing.** `viewOf` returns everything one player may know, with exactly the same fields for both. `key` stays on the server and must be replaced by an id of the viewer's own before sending.
+- **Numbers can be tuned without touching the program.** `content/tuning.ts` lists every number that may be changed, taken from each piece's own file, with name, unit and bounds. `makeRules(mode, numbers)` puts changed numbers on top. Those that everybody plays with are in `content/tuning.json`, which holds only what differs from the files; the game server reads the newest one from GitHub, so changing it needs no release.
 - **The same seed gives the same match.** The world is plain data; a JSON copy continues identically.
 
 ## Setup Guide
@@ -72,4 +74,4 @@ npm run build
 
 `npm run build` writes `dist`, which is what the server and the web page use.
 
-To release, raise the version in `package.json` and push a tag of the same name, such as `v0.2.0`. GitHub Actions tests and builds it and attaches the package to that version's release.
+To release, raise the version in `package.json` and `CORE_VERSION` in `protocol/index.ts`, and push a tag of the same name, such as `v0.2.0`. GitHub Actions tests and builds it and attaches the package to that version's release.

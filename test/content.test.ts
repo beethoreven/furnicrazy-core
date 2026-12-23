@@ -25,7 +25,7 @@ describe('content', () => {
   });
 
   it('gives every piece of furniture the same weight and speed for now', () => {
-    const { kinds } = makeRules();
+    const { kinds } = makeRules(classic, {});
     for (const { id } of allNpcs) delete kinds[id];
     for (const key of ['mass', 'speed', 'turn', 'hp', 'stepUp'] as const) expect(new Set(Object.values(kinds).map((k) => k[key])).size, key).toBe(1);
   });

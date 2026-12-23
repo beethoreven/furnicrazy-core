@@ -5,6 +5,8 @@ import type { Placed } from './shapes.ts';
 export interface Ref {
   use: string;
   with?: unknown;
+  /** Tells apart several of the same behaviour in one action; the rules do not read it. */
+  name?: string;
 }
 
 /** A fixed part of the house: a wall, a counter, one step of a stair, a door panel. */
@@ -208,6 +210,10 @@ export interface Kind {
   hp: number;
   /** Eye height above its own feet. */
   eye: number;
+  /** How far it sees, in metres. */
+  sight: number;
+  /** How high its jump looks. Only for show; what it can get onto is decided by its actions. */
+  hop: number;
   slots: Partial<Record<Slot, string>>;
   /** Falling further than `safe` metres forces `action` on a player's furniture. */
   fall: { safe: number; action: string };
@@ -229,7 +235,10 @@ export interface Mode {
   players: [min: number, max: number];
   /** Players' furniture and decoys together. */
   furniture: number;
-  sightRadius: number;
+  /** How far around one's own furniture the picture reaches, in metres. The same for all, whatever they can see. */
+  framed: number;
+  /** After this many seconds everybody who is left wins together; null for no limit. */
+  seconds: number | null;
   hurtReveals: boolean;
   victory: Ref;
   people: { kind: string; count: number }[];
