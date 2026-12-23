@@ -54,7 +54,7 @@ export const attackHit = effect({
     const { world, body, action } = context;
     const bars = p.area.kind === 'sweep' ? sweptBars(context, p.area) : [];
     for (const target of world.bodies) {
-      if (target === body || target.z - body.z > p.reachUp || body.z - target.z > p.reachDown) continue;
+      if (target === body || target.npc || target.z - body.z > p.reachUp || body.z - target.z > p.reachDown) continue;
       const l = length(target.x - body.x, target.y - body.y) || 1;
       const dx = (target.x - body.x) / l;
       const dy = (target.y - body.y) / l;
@@ -78,8 +78,9 @@ export const attackHit = effect({
 export const selfHide = effect({
   name: 'self.hide',
   params: z.strictObject({}),
-  run({ body }) {
+  run({ body, world }) {
     body.actor!.hidden = true;
+    body.actor!.hiddenTick = world.tick;
   },
 });
 

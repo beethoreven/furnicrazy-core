@@ -13,6 +13,8 @@ export interface PushState {
   isAnchored(body: Body): boolean;
   /** Walks under its own power this tick, so it keeps facing where it wants to. */
   isWalking(body: Body): boolean;
+  /** How people meet furniture; null for furniture itself. */
+  contactOf(body: Body): 'yields' | 'ghost' | null;
 }
 
 const sameLevel = (a: Body, b: Body) => a.z < b.z + b.height && b.z < a.z + a.height;
@@ -29,7 +31,7 @@ export function pushBodies(world: World, state: PushState) {
       for (let j = i + 1; j < bodies.length; j++) {
         const a = bodies[i]!;
         const b = bodies[j]!;
-        if (a.fall || b.fall || !sameLevel(a, b)) continue;
+        if (a.fall || b.fall || !sameLevel(a, b) || state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost') continue;
         const reach = outerRadius(a) + outerRadius(b);
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < reach * reach) pushPair(world, a, b, state);
       }
@@ -54,6 +56,13 @@ function pushPair(world: World, a: Body, b: Body, state: PushState) {
   const hit = contact(a, b);
   if (!hit || hit.depth < 1e-6) return;
   const { nx, ny, depth } = hit;
+  // Somebody small is moved aside and moves nothing itself.
+  const small = state.contactOf(a) ? a : state.contactOf(b) ? b : null;
+  if (small) {
+    const way = small === a ? depth : -depth;
+    moveBody(world, small, nx * way, ny * way, false);
+    return;
+  }
   const relX = a.travelX - b.travelX;
   const relY = a.travelY - b.travelY;
   const speed = length(relX, relY);

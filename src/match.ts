@@ -3,7 +3,9 @@ import { rotate, toCentimetre } from './math.ts';
 import type { Actor, Body, Kind, World } from './model.ts';
 import { nextRandom, seedRandom, type RandomState } from './random.ts';
 import { ContentError, type Rules } from './rules.ts';
+import { makeNpc, nextBodyId } from './people.ts';
 import type { Rect, Scene, Zone } from './scene/compile.ts';
+import { sameStorey } from './storeys.ts';
 import { contact, type Placed } from './shapes.ts';
 
 export const TICKS_PER_SECOND = 30;
@@ -38,20 +40,25 @@ export function makeBody(kind: Kind, id: number, x: number, y: number, z: number
     fall: null,
     hitTick: LONG_AGO,
     actor,
+    npc: null,
   };
 }
-export const makeActor = (kind: Kind): Actor => ({ hp: kind.hp, hidden: true, revealedTick: LONG_AGO, action: null, cooldowns: {} });
+export const makeActor = (kind: Kind): Actor => ({ hp: kind.hp, hidden: true, hiddenTick: LONG_AGO, revealedTick: LONG_AGO, action: null, cooldowns: {} });
 
 export function createWorld(scene: Scene, seed: number): World {
   return {
     tick: 0,
     hz: TICKS_PER_SECOND,
+    storeys: [...scene.storeys],
+    entrances: structuredClone(scene.entrances),
     solids: structuredClone(scene.solids),
     movers: structuredClone(scene.movers),
     bodies: [],
     debris: [],
     damage: [],
     events: [],
+    summons: [],
+    touching: [],
     random: { placement: seedRandom(seed, 'placement'), play: seedRandom(seed, 'play') },
     out: [],
     winners: null,
@@ -91,7 +98,9 @@ export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKi
     const floorSpace = ({ kind }: Piece) => rules.kinds[kind]!.width * rules.kinds[kind]!.depth;
     list.sort((a, b) => floorSpace(b) - floorSpace(a));
     const seats = placeAll(world, scene, rules, list, random);
-    if (seats) return { world, seats };
+    if (!seats) continue;
+    addPeople(world, scene, rules, random);
+    return { world, seats };
   }
   throw new ContentError([`"${scene.id}" has no room for ${picks.length} players`]);
 }
@@ -113,6 +122,19 @@ function placeAll(world: World, scene: Scene, rules: Rules, list: Piece[], rando
     world.bodies.push(body);
   }
   return seats;
+}
+
+/** People who are in the house from the start. */
+function addPeople(world: World, scene: Scene, rules: Rules, random: RandomState) {
+  const used = new Map<string, number>();
+  for (const { kind: id, count } of rules.mode.people) {
+    for (let i = 0; i < count; i++) {
+      const body = findPlace(world, scene, rules.kinds[id]!, nextBodyId(world), used, random);
+      if (!body) continue;
+      body.npc = makeNpc(world, body);
+      world.bodies.push(body);
+    }
+  }
 }
 
 function shuffle<T>(list: T[], random: RandomState) {
@@ -141,8 +163,8 @@ function fits(world: World, scene: Scene, body: Body, zone: Zone) {
   const ey = body.hx * Math.abs(body.uy) + body.hy * Math.abs(body.ux);
   const [x0, y0, x1, y1] = zone.area;
   if (body.x - ex < x0 || body.x + ex > x1 || body.y - ey < y0 || body.y + ey > y1) return false;
-  if (scene.clear.some((r) => contact(areaShape(r), body))) return false;
-  if (world.bodies.some((other) => contact({ ...body, r: SPACING }, other))) return false;
+  if (scene.clear.some((c) => Math.abs(c.z - body.z) < 0.5 && contact(areaShape(c.area), body))) return false;
+  if (world.bodies.some((other) => sameStorey(world, other.z, body.z) && contact({ ...body, r: SPACING }, other))) return false;
   const trial = { ...body };
   separate(trial, world.solids);
   if (Math.abs(trial.x - body.x) + Math.abs(trial.y - body.y) > 1e-9) return false;

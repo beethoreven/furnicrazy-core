@@ -1,5 +1,6 @@
 import type { Mover, Solid } from '../model.ts';
 import { ContentError } from '../rules.ts';
+import { storeyOf } from '../storeys.ts';
 import { LIMITS, sceneSchema, type SceneData, type SceneObject } from './format.ts';
 
 /** x0, y0, x1, y1 in metres. */
@@ -28,9 +29,11 @@ export interface Scene {
   solids: Solid[];
   movers: Mover[];
   zones: Zone[];
-  /** Kept free of furniture at the start: the foot of every stair and both sides of every sliding door. */
-  clear: Rect[];
-  entrances: { id: string; x: number; y: number; tags: string[] }[];
+  /** Kept free of furniture at the start: both ends of every stair and both sides of every sliding door. */
+  clear: { area: Rect; z: number }[];
+  entrances: { id: string; x: number; y: number; z: number; tags: string[] }[];
+  /** Height of every floor, lowest first. */
+  storeys: number[];
   /** Solid id -> look. */
   looks: Record<string, string>;
 }
@@ -39,6 +42,10 @@ export interface Scene {
 export const HIGHEST_STEP = 0.25;
 const CLEARANCE_AT_STAIRS = 1.1;
 const CLEARANCE_AT_DOORS = 0.7;
+/** How thick the floor of an upper storey is, metres. */
+const FLOOR_THICKNESS = 0.2;
+/** Least distance from one floor to the next, centimetres; the tallest furniture still fits under the ceiling. */
+const LEAST_STOREY = 240;
 
 const toRect = ([x, y, w, d]: readonly [number, number, number, number]): Rect => [x / 100, y / 100, (x + w) / 100, (y + d) / 100];
 const within = (a: Rect, b: Rect) => a[0] >= b[0] - 1e-9 && a[1] >= b[1] - 1e-9 && a[2] <= b[2] + 1e-9 && a[3] <= b[3] + 1e-9;
@@ -60,6 +67,7 @@ function block(id: string, r: Rect, bottom: number, top: number, more: Partial<S
     stand: false,
     blocksMove: true,
     blocksSight: true,
+    storey: 0,
     ...more,
   };
 }
@@ -80,7 +88,10 @@ export function loadScene(text: string, objects: Record<string, SceneObject>): S
 
 export function compileScene(data: SceneData, objects: Record<string, SceneObject>): Scene {
   const issues: string[] = [];
-  const base = data.storeys[0]!.floor / 100;
+  const storeys = data.storeys.map((s) => s.floor / 100);
+  const indexOf = new Map(data.storeys.map((s, i) => [s.id, i]));
+  /** Floor height of the storey something names. */
+  const levelOf = (id: string) => ({ storey: indexOf.get(id) ?? 0, base: storeys[indexOf.get(id) ?? 0]! });
   const house: Rect = [0, 0, data.size[0] / 100, data.size[1] / 100];
   const scene: Scene = {
     id: data.id,
@@ -92,6 +103,7 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
     zones: [],
     clear: [],
     entrances: [],
+    storeys,
     looks: {},
   };
   const add = (solid: Solid, look: string) => {
@@ -103,11 +115,12 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
   for (const s of data.surfaces) {
     const area = toRect(s.area);
     if (!within(area, house)) issues.push(`surfaces.${s.id}: reaches outside the house`);
+    const { storey, base } = levelOf(s.storey);
     scene.surfaces.push({ id: s.id, area, top: base, look: s.look, tags: s.tags });
-    add(block(s.id, area, base - 0.2, base, { stand: true, blocksSight: false }), s.look);
+    add(block(s.id, area, base - FLOOR_THICKNESS, base, { stand: true, blocksSight: false, storey }), s.look);
   }
-  for (const wall of data.walls) addWall(wall, base, add, issues);
-  for (const placed of data.objects) addObject(scene, placed, objects, base, house, add, issues);
+  for (const wall of data.walls) addWall(wall, levelOf(wall.storey), add, issues);
+  for (const placed of data.objects) addObject(scene, placed, objects, levelOf(placed.storey), house, add, issues);
   for (const stair of data.stairs) addStair(scene, stair, add, issues);
   for (const zone of data.zones) {
     const surface = scene.surfaces.find((s) => s.id === zone.surface);
@@ -122,12 +135,16 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
     if (inTheWay) issues.push(`zones.${zone.id}: overlaps "${inTheWay.id}"`);
     scene.zones.push({ id: zone.id, surface: zone.surface, area, top: surface.top, max: zone.max, tags: zone.tags });
   }
-  for (const e of data.entrances) scene.entrances.push({ id: e.id, x: e.at[0] / 100, y: e.at[1] / 100, tags: e.tags });
+  for (const e of data.entrances) scene.entrances.push({ id: e.id, x: e.at[0] / 100, y: e.at[1] / 100, z: storeys[0]!, tags: e.tags });
   if (issues.length > 0) throw new ContentError(issues);
   return scene;
 }
 
 function checkIds(data: SceneData, issues: string[]) {
+  data.storeys.forEach((s, i) => {
+    if (i > 0 && s.floor - data.storeys[i - 1]!.floor < LEAST_STOREY + FLOOR_THICKNESS * 100)
+      issues.push(`storeys.${s.id}: must lie at least ${LEAST_STOREY + FLOOR_THICKNESS * 100} cm above the one below`);
+  });
   const seen = new Set<string>();
   const storeys = new Set(data.storeys.map((s) => s.id));
   for (const list of ['surfaces', 'walls', 'objects', 'stairs', 'zones'] as const) {
@@ -139,7 +156,12 @@ function checkIds(data: SceneData, issues: string[]) {
   }
 }
 
-function addWall(wall: SceneData['walls'][number], base: number, add: (s: Solid, look: string) => void, issues: string[]) {
+interface Level {
+  storey: number;
+  base: number;
+}
+
+function addWall(wall: SceneData['walls'][number], { storey, base }: Level, add: (s: Solid, look: string) => void, issues: string[]) {
   const half = wall.thickness / 2;
   for (let i = 0; i < wall.path.length - 1; i++) {
     const [ax, ay] = wall.path[i]!;
@@ -161,7 +183,7 @@ function addWall(wall: SceneData['walls'][number], base: number, add: (s: Solid,
         const ys = [ay + dy * at, ay + dy * o.from].sort((p, q) => p - q);
         const [ex, ey] = dx === 0 ? [half, 0] : [0, half];
         const r: Rect = [(xs[0]! - ex) / 100, (ys[0]! - ey) / 100, (xs[1]! + ex) / 100, (ys[1]! + ey) / 100];
-        add(block(`${wall.id}.${i}.${piece++}`, r, base, base + wall.height / 100), wall.look);
+        add(block(`${wall.id}.${i}.${piece++}`, r, base, base + wall.height / 100, { storey }), wall.look);
       }
       at = o.to;
     }
@@ -172,7 +194,7 @@ function addObject(
   scene: Scene,
   placed: SceneData['objects'][number],
   objects: Record<string, SceneObject>,
-  base: number,
+  { storey, base }: Level,
   house: Rect,
   add: (s: Solid, look: string) => void,
   issues: string[],
@@ -188,7 +210,7 @@ function addObject(
   const area: Rect = [(x - w / 2) / 100, (y - d / 2) / 100, (x + w / 2) / 100, (y + d / 2) / 100];
   if (!within(area, [house[0] - 0.2, house[1] - 0.2, house[2] + 0.2, house[3] + 0.2])) issues.push(`objects.${placed.id}: reaches outside the house`);
   const top = base + def.top / 100;
-  add(block(placed.id, area, base, top, { stand: def.stand, blocksMove: def.blocksMove }), def.look);
+  add(block(placed.id, area, base, top, { stand: def.stand, blocksMove: def.blocksMove, storey }), def.look);
   if (def.stand) scene.surfaces.push({ id: `${placed.id}.top`, area, top, look: def.look, tags: [] });
   if (!def.slides) return;
 
@@ -204,11 +226,8 @@ function addObject(
     opening: true,
     action: def.slides.action,
   });
-  scene.clear.push(
-    upright
-      ? [area[0] - CLEARANCE_AT_DOORS, area[1], area[2] + CLEARANCE_AT_DOORS, area[3]]
-      : [area[0], area[1] - CLEARANCE_AT_DOORS, area[2], area[3] + CLEARANCE_AT_DOORS],
-  );
+  const c = CLEARANCE_AT_DOORS;
+  scene.clear.push({ area: upright ? [area[0] - c, area[1], area[2] + c, area[3]] : [area[0], area[1] - c, area[2], area[3] + c], z: base });
 }
 
 /** A stair is a row of low blocks, each no more than one step above the last. The rules know nothing else about stairs. */
@@ -227,10 +246,15 @@ function addStair(scene: Scene, stair: SceneData['stairs'][number], add: (s: Sol
   for (let i = 0; i < stair.steps; i++) {
     const start = (forward ? i : stair.steps - 1 - i) * tread;
     const r: Rect = vertical ? [x0, y0 + start, x1, y0 + start + tread] : [x0 + start, y0, x0 + start + tread, y1];
-    add(block(`${stair.id}.${i}`, r, from.top, from.top + rise * (i + 1), { stand: true }), stair.look);
+    add(block(`${stair.id}.${i}`, r, from.top, from.top + rise * (i + 1), { stand: true, storey: storeyOf(scene.storeys, from.top) }), stair.look);
   }
   const high: Rect = vertical ? [x0, forward ? y1 : y0, x1, forward ? y1 : y0] : [forward ? x1 : x0, y0, forward ? x1 : x0, y1];
   if (!within(high, to.area)) issues.push(`stairs.${stair.id}: the top step does not meet "${stair.to}"`);
   const c = CLEARANCE_AT_STAIRS;
-  scene.clear.push(vertical ? (forward ? [x0, y0 - c, x1, y0] : [x0, y1, x1, y1 + c]) : forward ? [x0 - c, y0, x0, y1] : [x1, y0, x1 + c, y1]);
+  const north: Rect = [x0, y0 - c, x1, y0];
+  const south: Rect = [x0, y1, x1, y1 + c];
+  const west: Rect = [x0 - c, y0, x0, y1];
+  const east: Rect = [x1, y0, x1 + c, y1];
+  const [foot, head] = vertical ? (forward ? [north, south] : [south, north]) : forward ? [west, east] : [east, west];
+  scene.clear.push({ area: foot, z: from.top }, { area: head, z: to.top });
 }

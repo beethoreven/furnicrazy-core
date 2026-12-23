@@ -16,6 +16,8 @@ export interface Solid extends Placed {
   stand: boolean;
   blocksMove: boolean;
   blocksSight: boolean;
+  /** Index of the storey it belongs to. */
+  storey: number;
 }
 /** A solid that slides, such as a door panel. `open` runs from 0 to 1. */
 export interface Mover {
@@ -46,9 +48,41 @@ export interface RunningAction {
 export interface Actor {
   hp: number;
   hidden: boolean;
+  /** When it last finished hiding, and when it last came alive. */
+  hiddenTick: number;
   revealedTick: number;
   action: RunningAction | null;
   cooldowns: Record<string, number>;
+}
+/** What makes a body somebody of the house, such as a crawling baby. The rules move it by its kind's brain. */
+export interface Npc {
+  state: string;
+  /** Tick at which the state began. */
+  since: number;
+  /** Direction it is heading in. */
+  wayX: number;
+  wayY: number;
+  /** Tick until which it goes on with what it does. */
+  until: number;
+  /** Body it is after, and the body on whose behalf. */
+  target: number | null;
+  source: number | null;
+  /** It knows where the target is, even hidden. */
+  knows: boolean;
+  /** Places still to walk to, as x, y, z triples; next one first. */
+  path: number[];
+  pathTick: number;
+  homeX: number;
+  homeY: number;
+  homeZ: number;
+}
+/** Somebody who is on the way in. */
+export interface Summons {
+  kind: string;
+  tick: number;
+  target: number;
+  source: number;
+  knows: boolean;
 }
 export interface Fall {
   fromX: number;
@@ -61,7 +95,7 @@ export interface Fall {
   total: number;
   support: string;
 }
-/** Any piece of furniture. Hidden players and decoys are the same thing except for `actor`. */
+/** Furniture and people. Hidden players and decoys are the same thing except for `actor`. */
 export interface Body extends Placed {
   id: number;
   kind: string;
@@ -81,6 +115,7 @@ export interface Body extends Placed {
   fall: Fall | null;
   hitTick: number;
   actor: Actor | null;
+  npc: Npc | null;
 }
 /** Left behind when a player's furniture breaks. Decoys never break, so debris always means a player. */
 export interface Debris {
@@ -96,6 +131,9 @@ export type WorldEvent =
   | { type: 'hit'; by: number; to: number; damage: number }
   | { type: 'interrupted'; body: number; action: string; reason: string }
   | { type: 'landed'; body: number; height: number }
+  /** A player's furniture and one of the people began to touch. */
+  | { type: 'touch'; body: number; npc: number }
+  | { type: 'summoned'; target: number; source: number }
   | { type: 'eliminated'; body: number; by: number | null; cause: string };
 export interface Damage {
   to: number;
@@ -107,12 +145,18 @@ export interface Damage {
 export interface World {
   tick: number;
   hz: number;
+  /** Height of every floor, lowest first. */
+  storeys: number[];
+  entrances: { x: number; y: number; z: number; tags: string[] }[];
   solids: Solid[];
   movers: Mover[];
   bodies: Body[];
   debris: Debris[];
   damage: Damage[];
   events: WorldEvent[];
+  summons: Summons[];
+  /** Pairs that touched in the last tick, as "body:npc". */
+  touching: string[];
   random: Record<string, RandomState>;
   /** Eliminated bodies, first out first; those out in the same tick share an entry. */
   out: number[][];
@@ -167,6 +211,18 @@ export interface Kind {
   slots: Partial<Record<Slot, string>>;
   /** Falling further than `safe` metres forces `action` on a player's furniture. */
   fall: { safe: number; action: string };
+  /** Only for people. */
+  npc?: {
+    brain: Ref;
+    /** 'yields': gives way to furniture and never moves it. 'ghost': walks through furniture. */
+    contact: 'yields' | 'ghost';
+  };
+}
+/** Something that happens in a mode when a player's furniture touches one of the people. */
+export interface Trigger {
+  on: 'touch';
+  npc: string;
+  do: Ref[];
 }
 export interface Mode {
   id: string;
@@ -176,4 +232,6 @@ export interface Mode {
   sightRadius: number;
   hurtReveals: boolean;
   victory: Ref;
+  people: { kind: string; count: number }[];
+  triggers: Trigger[];
 }

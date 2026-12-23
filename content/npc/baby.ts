@@ -1,6 +1,6 @@
-import type { Character } from '../types.ts';
+import type { Person } from '../types.ts';
 
-export const baby: Character = {
+export const baby: Person = {
   id: 'baby',
   name: '寶寶',
   size: { width: 0.47, depth: 0.81, height: 0.57 },
@@ -62,9 +62,35 @@ export const baby: Character = {
         mirrorX: 'legR',
       },
     ],
-    motions: { move: { clip: 'crawl' } },
+    motions: { move: { clip: 'crawl' }, sit: { clip: 'sit' } },
   },
+  speed: 0.7,
+  person: { contact: 'yields', brain: { use: 'wander', with: { go: [2, 6], rest: [1, 3.5] } } },
   clips: {
+    sit: {
+      clock: 'time',
+      tracks: [
+        {
+          on: 'root',
+          ch: 'rx',
+          keys: [
+            [0, 0],
+            [0.35, -38, 'inOut'],
+          ],
+        },
+        {
+          on: 'root',
+          ch: 'y',
+          keys: [
+            [0, 0],
+            [0.35, 0.05, 'inOut'],
+          ],
+        },
+        { on: 'handL', ch: 'y', wave: { amp: 0.1, per: 0.7, abs: true } },
+        { on: 'handR', ch: 'y', wave: { amp: 0.1, per: 0.9, abs: true } },
+        { on: 'head', ch: 'ry', wave: { amp: 22, per: 2.6 } },
+      ],
+    },
     crawl: {
       clock: 'stride',
       tracks: [

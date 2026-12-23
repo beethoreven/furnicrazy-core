@@ -53,6 +53,12 @@ export interface Character {
   model: Model;
   clips?: Record<string, Clip>;
 }
+/** Somebody who lives in the house, complete in one file. */
+export interface Person extends Character {
+  /** Metres per second. */
+  speed: number;
+  person: NonNullable<Kind['npc']>;
+}
 /** The part of an action that a piece of furniture decides; the rest is the same for all. */
 export type Move = Pick<ActionDef, 'phases' | 'cooldown'>;
 

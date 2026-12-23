@@ -37,7 +37,7 @@ function risesInSteps(body: Body, x: number, y: number, top: number, solids: Sol
     const py = body.y + ((y - body.y) * i) / count;
     let ground = -Infinity;
     for (const s of solids) {
-      if (s.top <= ground || !covers(s, px, py)) continue;
+      if (s.top <= ground || s.bottom >= z + body.height || !covers(s, px, py)) continue;
       if (!s.stand && s.top > z + TOLERANCE) return false;
       ground = s.top;
     }

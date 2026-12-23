@@ -20,8 +20,11 @@ export const sceneSchema = z.strictObject({
   name: z.string().min(1).max(40),
   author: z.string().max(40),
   size: z.tuple([between(200, LIMITS.size), between(200, LIMITS.size)]),
-  /** Floors of the building, lowest first. This version of the rules plays on one. */
-  storeys: z.array(z.strictObject({ id, floor: height })).length(1),
+  /** Floors of the building, lowest first. */
+  storeys: z
+    .array(z.strictObject({ id, floor: height }))
+    .min(1)
+    .max(3),
   surfaces: z
     .array(z.strictObject({ id, storey: id, area: rect, look: id, tags }))
     .min(1)

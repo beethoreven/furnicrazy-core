@@ -15,6 +15,8 @@ export const LIMITS = {
   chatBurst: 5,
   chatSecondsPerMessage: 1.5,
 };
+/** Largest house file a player may bring. */
+export const HOUSE_BYTES = 262_144;
 export const ROOM_CODE = /^[A-HJKMNP-Z2-9]{5}$/;
 
 const kind = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
@@ -32,7 +34,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   }),
   z.strictObject({ t: z.literal('pick'), kind }),
   z.strictObject({ t: z.literal('ready'), on: z.boolean() }),
-  z.strictObject({ t: z.literal('setting'), id: kind, value: z.number() }),
+  z.strictObject({ t: z.literal('setting'), id: kind, value: z.union([z.number(), z.string().max(32)]) }),
   z.strictObject({ t: z.literal('start') }),
   z.strictObject({ t: z.literal('lobby') }),
   z.strictObject({ t: z.literal('chat'), text: z.string().max(400) }),
@@ -89,8 +91,15 @@ export interface Snapshot {
 export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
 export type ServerMessage =
   | { t: 'welcome'; room: string; seat: string; you: number }
-  | { t: 'room'; phase: 'lobby' | 'match' | 'results'; players: LobbyPlayer[]; settings: Record<string, number>; pick: string }
-  | { t: 'start'; scene: SceneFile; hz: number; ticksPerSnapshot: number }
+  | {
+      t: 'room';
+      phase: 'lobby' | 'match' | 'results';
+      players: LobbyPlayer[];
+      settings: Record<string, number | string>;
+      pick: string;
+      ownHouse: string | null;
+    }
+  | { t: 'start'; scene: SceneFile; mode: string; hz: number; ticksPerSnapshot: number }
   | Snapshot
   /** Somebody's furniture broke. */
   | { t: 'out'; player: number; left: number }

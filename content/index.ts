@@ -18,17 +18,18 @@ import { shelf_tall } from './objects/shelf_tall.ts';
 import { sliding_door } from './objects/sliding_door.ts';
 import { tea_table } from './objects/tea_table.ts';
 import { tv_board } from './objects/tv_board.ts';
-import type { FixedObject, Furniture } from './types.ts';
+import type { FixedObject, Furniture, Person } from './types.ts';
+import { builtInBrains, builtInReactions } from '../src/people.ts';
 
 export * from './base.ts';
-export { demoHouse } from './scenes/demo_house.ts';
+export * from './houses.ts';
+export * from './modes.ts';
 export * from './settings.ts';
 export * from './shared_looks.ts';
 export type * from './types.ts';
-export { classic };
 
 export const allFurniture: Furniture[] = [vacuum, sofa, fridge, pouf, washer];
-export const allNpcs = [baby, adult];
+export const allNpcs: Person[] = [baby, adult];
 export const allObjects: FixedObject[] = [counter, shelf_tall, cabinet_low, tea_table, tv_board, sliding_door, house_door, loft];
 export const objectRules = Object.fromEntries(allObjects.map((o) => [o.rules.id, o.rules]));
 
@@ -82,12 +83,19 @@ function kindOf(f: Furniture): Kind {
   return { id: f.id, ...f.size, ...tuned, slots, fall: { safe: safeFall, action: `${f.id}.dizzy` } };
 }
 
+function personKind(p: Person): Kind {
+  const { safeFall, dizzySeconds: _, ...shared } = BASE;
+  return { id: p.id, ...p.size, ...shared, speed: p.speed, stepUp: 0, slots: {}, fall: { safe: safeFall, action: HIDE.id }, npc: p.person };
+}
+
 export function makeRules(mode: Mode = classic): Rules {
   return defineRules({
     actions: [HIDE, SLIDE_DOOR, ...allFurniture.flatMap(actionsOf)],
-    kinds: allFurniture.map(kindOf),
+    kinds: [...allFurniture.map(kindOf), ...allNpcs.map(personKind)],
     effects: builtInEffects,
     victories: builtInVictories,
+    brains: builtInBrains,
+    reactions: builtInReactions,
     mode,
   });
 }

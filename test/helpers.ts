@@ -1,7 +1,27 @@
-import { allFurniture, demoHouse, makeRules, objectRules } from '../content/index.ts';
-import { compileScene, createWorld, makeActor, makeBody, rotate, sceneSchema, step, type Body, type Intent, type SceneFile, type World } from '../src/index.ts';
+import { allFurniture, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
+import {
+  compileScene,
+  createWorld,
+  makeActor,
+  makeBody,
+  rotate,
+  sceneSchema,
+  step,
+  type Body,
+  type Intent,
+  type SceneFile,
+  type World,
+  type Mode,
+  type Rules,
+} from '../src/index.ts';
 
 export const rules = makeRules();
+/** The rules of another mode, without its end. */
+export const endlessRules = (mode: Mode) => {
+  const r = makeRules(mode);
+  for (const v of Object.values(r.victories)) r.victories[v.name] = { ...v, decide: () => null };
+  return r;
+};
 export const scene = (file: SceneFile) => compileScene(sceneSchema.parse(file), objectRules);
 export const house = scene(demoHouse);
 export const kinds = allFurniture.filter((f) => f.ready).map((f) => f.id);
@@ -62,11 +82,11 @@ export const decoy = (world: World, kind: string, x: number, y: number, o: Param
 export const still: Intent = { mx: 0, my: 0 };
 
 /** Runs the match without its victory rule, so that a test may use a single player. */
-const endless = { ...rules, victories: { 'last.standing': { ...rules.victories['last.standing']!, decide: () => null } } };
-export function run(world: World, seconds: number, intents: (t: number, tick: number) => [Body, Intent][] = () => []) {
+const endless = endlessRules(classic);
+export function run(world: World, seconds: number, intents: (t: number, tick: number) => [Body, Intent][] = () => [], by: Rules = endless) {
   const events: World['events'] = [];
   for (let i = 0; i < Math.round(seconds * world.hz); i++) {
-    step(world, endless, new Map(intents(i / world.hz, i).map(([b, intent]) => [b.id, intent])));
+    step(world, by, new Map(intents(i / world.hz, i).map(([b, intent]) => [b.id, intent])));
     events.push(...world.events);
   }
   return events;

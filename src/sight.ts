@@ -2,6 +2,7 @@ import type { Body, Kind, Mover, World } from './model.ts';
 import { facingToStep, stepToFacing, toCentimetre } from './math.ts';
 import { shutPanel } from './movers.ts';
 import type { Rules } from './rules.ts';
+import { storeyOf } from './storeys.ts';
 import { distanceTo, outerRadius, type Placed } from './shapes.ts';
 
 /** Anything that blocks sight counts as solid from the floor up to `top`. */
@@ -116,11 +117,14 @@ function blindTarget(world: World, rules: Rules, viewer: Body): Mover | null {
   return world.movers.find((m) => m.id === running.target) ?? null;
 }
 
-/** Everything that can block this viewer's sight, nearest first. `outlines` are those of all other bodies. */
+/** Everything that can block this viewer's sight, nearest first. `outlines` are those of all other bodies on the storey. */
 export function blockersFor(world: World, rules: Rules, viewer: Body, eye: Eye, outlines: Blocker[]): Blocker[] {
   const range = rules.mode.sightRadius;
   const blind = blindTarget(world, rules, viewer);
-  const fixed = world.solids.filter((s) => s.blocksSight).map((s) => ({ ...(blind?.id === s.id ? shutPanel(world, blind) : s), key: s.id }));
+  // Floors keep storeys apart: nothing is seen, or in the way, on any but one's own.
+  const storey = storeyOf(world.storeys, viewer.z);
+  const onStorey = world.solids.filter((s) => s.blocksSight && s.storey === storey);
+  const fixed = onStorey.map((s) => ({ ...(blind?.id === s.id ? shutPanel(world, blind) : s), key: s.id }));
   return [...fixed, ...outlines]
     .map((b) => ({ b, d: distanceTo(b, eye.x, eye.y) }))
     .filter(({ b, d }) => d < range + outerRadius(b))

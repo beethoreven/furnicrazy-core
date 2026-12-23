@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allFurniture, allNpcs, allObjects, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
+import { allFurniture, allHouses, allModes, allNpcs, allObjects, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
 import { builtInEffects, builtInVictories, defineRules, loadScene, type SceneFile } from '../src/index.ts';
 
 const load = (change: (file: any) => void) => {
@@ -11,7 +11,13 @@ const load = (change: (file: any) => void) => {
 
 describe('content', () => {
   it('is never named by the rules', () => {
-    const names = [...allFurniture.map((f) => f.id), ...allNpcs.map((n) => n.id), ...allObjects.map((o) => o.rules.id), classic.id, demoHouse.id];
+    const names = [
+      ...allFurniture.map((f) => f.id),
+      ...allNpcs.map((n) => n.id),
+      ...allObjects.map((o) => o.rules.id),
+      ...allModes.map((m) => m.rules.id),
+      ...allHouses.map((h) => h.id),
+    ];
     for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))) {
       const text = readFileSync(`src/${file}`, 'utf8');
       for (const name of names) expect(text.includes(`'${name}`), `${file} names ${name}`).toBe(false);
@@ -20,6 +26,7 @@ describe('content', () => {
 
   it('gives every piece of furniture the same weight and speed for now', () => {
     const { kinds } = makeRules();
+    for (const { id } of allNpcs) delete kinds[id];
     for (const key of ['mass', 'speed', 'turn', 'hp', 'stepUp'] as const) expect(new Set(Object.values(kinds).map((k) => k[key])).size, key).toBe(1);
   });
 
@@ -30,7 +37,8 @@ describe('content', () => {
 
   it('has openings wide enough for all furniture', () => {
     const widest = Math.max(...allFurniture.map((f) => Math.max(f.size.width, f.size.depth))) * 100;
-    for (const wall of demoHouse.walls) for (const o of wall.openings ?? []) if (o.id !== 'front') expect(o.to - o.from).toBeGreaterThan(widest);
+    for (const wall of allHouses.flatMap((h) => h.walls))
+      for (const o of wall.openings ?? []) if (o.id !== 'front') expect(o.to - o.from).toBeGreaterThan(widest);
   });
 
   it('reports a misspelt behaviour with its place', () => {
@@ -42,13 +50,17 @@ describe('content', () => {
       reveals: true,
       phases: [{ name: 'a', seconds: 1, move: 0, exit: [{ use: 'self.hidee' }] }],
     };
-    expect(() => defineRules({ actions: [bad], kinds: [], effects: builtInEffects, victories: builtInVictories, mode: classic })).toThrow(
-      'x.phases[0].exit[0]: unknown effect "self.hidee"',
-    );
+    expect(() =>
+      defineRules({ actions: [bad], kinds: [], effects: builtInEffects, victories: builtInVictories, brains: [], reactions: [], mode: classic }),
+    ).toThrow('x.phases[0].exit[0]: unknown effect "self.hidee"');
   });
 });
 
 describe('scene files', () => {
+  it('of every house we bring ourselves are sound', () => {
+    for (const house of allHouses) expect(() => loadScene(JSON.stringify(house), objectRules), house.id).not.toThrow();
+  });
+
   it('load as they are', () => {
     expect(load(() => {})().movers.map((m) => m.id)).toEqual(['door_1', 'door_2']);
   });
@@ -132,11 +144,11 @@ describe('scene files', () => {
       'already used',
     ],
     [
-      'a second storey, which the rules do not play yet',
+      'storeys that leave no room to stand',
       (f) => {
-        f.storeys.push({ id: 'upper', floor: 280 });
+        f.storeys.push({ id: 'upper', floor: 200 });
       },
-      'storeys',
+      'must lie at least 260 cm above',
     ],
     [
       'a future version',

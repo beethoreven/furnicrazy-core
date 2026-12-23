@@ -1,6 +1,6 @@
-import type { Character } from '../types.ts';
+import type { Person } from '../types.ts';
 
-export const adult: Character = {
+export const adult: Person = {
   id: 'adult',
   name: '大人',
   size: { width: 0.8, depth: 0.66, height: 1.73 },
@@ -50,9 +50,75 @@ export const adult: Character = {
       },
       { shape: { kind: 'box', size: [0.16, 0.12, 0.32], r: 0.055 }, at: [0.12, 0, 0.06], paint: 'slipper', joint: 'legL', mirrorX: 'legR' },
     ],
-    motions: { move: { clip: 'run' } },
+    motions: { move: { clip: 'run' }, strike: { clip: 'strike' }, gloat: { clip: 'gloat' }, puzzled: { clip: 'look-around' } },
+  },
+  speed: 3.8,
+  person: {
+    contact: 'ghost',
+    brain: { use: 'catcher', with: { escape: 3, sight: 9, eye: 1.55, reach: 0.75, strike: 0.45, puzzled: 1.8, repath: 0.4 } },
   },
   clips: {
+    strike: {
+      clock: 'time',
+      tracks: [
+        {
+          on: 'armL',
+          ch: 'rx',
+          keys: [
+            [0, 0],
+            [0.3, -165, 'out'],
+            [0.45, 20, 'in'],
+          ],
+        },
+        {
+          on: 'armR',
+          ch: 'rx',
+          keys: [
+            [0, 0],
+            [0.3, -165, 'out'],
+            [0.45, 20, 'in'],
+          ],
+        },
+        {
+          on: 'torso',
+          ch: 'rx',
+          keys: [
+            [0, 0],
+            [0.3, -12, 'out'],
+            [0.45, 34, 'in'],
+          ],
+        },
+      ],
+    },
+    gloat: {
+      clock: 'time',
+      tracks: [
+        {
+          on: 'armL',
+          ch: 'rz',
+          keys: [
+            [0, 0],
+            [0.2, 38, 'out'],
+          ],
+        },
+        {
+          on: 'armR',
+          ch: 'rz',
+          keys: [
+            [0, 0],
+            [0.2, -38, 'out'],
+          ],
+        },
+        { on: 'root', ch: 'y', wave: { amp: 0.05, per: 0.5, abs: true } },
+      ],
+    },
+    'look-around': {
+      clock: 'time',
+      tracks: [
+        { on: 'head', ch: 'ry', wave: { amp: 65, per: 1.6 } },
+        { on: 'torso', ch: 'ry', wave: { amp: 22, per: 1.6 } },
+      ],
+    },
     run: {
       clock: 'stride',
       tracks: [

@@ -4,6 +4,8 @@ import { clamp, length } from './math.ts';
 import type { Body, Intent, World } from './model.ts';
 import { reachableMover } from './movers.ts';
 import { pushBodies } from './push.ts';
+import { makeBody } from './match.ts';
+import { admitPeople, movePeople, noticeTouches } from './people.ts';
 import type { Rules } from './rules.ts';
 
 /** A hidden body must get at least this share of the way it asked for; otherwise the key press is ignored altogether. */
@@ -18,9 +20,16 @@ export function step(world: World, rules: Rules, intents: ReadonlyMap<number, In
     body.travelX = body.travelY = 0;
     if (body.actor) act(world, rules, body, intents.get(body.id));
   }
+  movePeople(world, rules);
   const walking = new Set<Body>();
   for (const body of world.bodies) if (move(world, rules, body, intents.get(body.id))) walking.add(body);
-  pushBodies(world, { isAnchored: (body) => currentPhase(rules, body)?.anchored === true, isWalking: (body) => walking.has(body) });
+  pushBodies(world, {
+    isAnchored: (body) => currentPhase(rules, body)?.anchored === true,
+    isWalking: (body) => walking.has(body),
+    contactOf: (body) => rules.kinds[body.kind]?.npc?.contact ?? null,
+  });
+  noticeTouches(world, rules);
+  admitPeople(world, rules, (kind, id, x, y, z) => makeBody(rules.kinds[kind]!, id, x, y, z, '', [1, 0], null));
   settleDamage(world, rules);
   const { use, with: params } = rules.mode.victory;
   world.winners = rules.victories[use]!.decide(world, params);
@@ -56,6 +65,7 @@ function wish(rules: Rules, body: Body, intent: Intent | undefined): [number, nu
 
 /** Returns whether the body walked by itself. */
 function move(world: World, rules: Rules, body: Body, intent: Intent | undefined): boolean {
+  if (body.npc) return false;
   if (body.fall) {
     const height = continueFall(body);
     if (height === null) return false;
