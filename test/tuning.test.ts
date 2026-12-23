@@ -4,6 +4,7 @@ import {
   classic,
   demoHouse,
   dialsOf,
+  fingerprint,
   known,
   makeRules,
   modeById,
@@ -11,7 +12,12 @@ import {
   onlyChanges,
   readPublished,
   readTuning,
+  readyFurniture,
+  SHARED,
+  ADULT,
+  BABY,
   tuningOwners,
+  withNames,
 } from '../content/index.ts';
 import { CORE_VERSION } from '../protocol/index.ts';
 import { createMatch, viewOf } from '../src/index.ts';
@@ -163,6 +169,42 @@ describe('a tuning file', () => {
 
   it('that comes with this version is sound', () => {
     expect(readTuning(readFileSync(new URL('../content/tuning.json', import.meta.url), 'utf8')).issues).toEqual([]);
+  });
+});
+
+describe('numbers that have been out in the world', () => {
+  /** What every number was when it first appeared. */
+  const first = JSON.parse(readFileSync(new URL('first_values.json', import.meta.url), 'utf8')) as Numbers;
+
+  it('are still understood under the names they had then', () => {
+    // A key that disappears belongs into RENAMED, or whoever has published, kept or shared it loses it.
+    for (const [owner, values] of Object.entries(first)) {
+      expect(Object.keys(known({ [owner]: values })[owner] ?? {}).length, owner).toBe(Object.keys(values).length);
+    }
+  });
+
+  it('keep their first values in the files, for a change belongs into tuning.json', () => {
+    // Otherwise the history of the published numbers would not tell what was changed, and going back would not bring it back.
+    for (const [owner, values] of Object.entries(known(first))) {
+      const now = Object.fromEntries(dialsOf(owner).map((d) => [d.key, d.value]));
+      expect(now, `${owner}: numbers of a finished piece; new ones are added to test/first_values.json`).toEqual(values);
+    }
+    expect(Object.keys(first).toSorted()).toEqual([SHARED, ...readyFurniture(), ADULT, BABY].toSorted());
+  });
+
+  it('move to their new names', () => {
+    const names = { 'sofa.attack.hit.damage': 'attack.bump.damage' };
+    expect(withNames({ sofa: { 'attack.hit.damage': 30, hp: 90 }, pouf: { 'attack.hit.damage': 5 } }, names)).toEqual({
+      sofa: { 'attack.bump.damage': 30, hp: 90 },
+      pouf: { 'attack.hit.damage': 5 },
+    });
+    expect(withNames({ sofa: { 'attack.bump.damage': 40, 'attack.hit.damage': 30 } }, names)).toEqual({ sofa: { 'attack.bump.damage': 40 } });
+  });
+
+  it('have the same mark only if they are the same', () => {
+    expect(fingerprint({ sofa: { hp: 90, speed: 2 }, pouf: { hp: 80 } })).toBe(fingerprint({ pouf: { hp: 80 }, sofa: { speed: 2, hp: 90 } }));
+    const others: Numbers[] = [{}, { sofa: { hp: 90 } }, { sofa: { hp: 91 } }, { pouf: { hp: 90 } }, { sofa: { hp: 90, speed: 2 } }];
+    expect(new Set(others.map(fingerprint)).size).toBe(others.length);
   });
 });
 

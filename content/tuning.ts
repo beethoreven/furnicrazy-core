@@ -55,7 +55,7 @@ const DEGREES = 180 / Math.PI;
  */
 const FORCE = BASE.mass * 6;
 /** Times are played in whole ticks. */
-const played = (seconds: number) => Math.max(1, Math.round(seconds * TICKS_PER_SECOND)) / TICKS_PER_SECOND;
+export const played = (seconds: number) => Math.max(1, Math.round(seconds * TICKS_PER_SECOND)) / TICKS_PER_SECOND;
 /** Takes off what computing with fractions leaves behind. */
 const tidy = (v: number, digits = 6) => Number(v.toFixed(digits));
 
@@ -125,7 +125,7 @@ function hitDials(hit: Record<string, any>, at: string, group: string, part: str
     ...shape,
     field('damage', { name: '傷害', unit: '', least: 0, most: 100, step: 1 }),
     // What a hit does not do yet is folded away, but can be given to it.
-    force('knock', { name: '打飛多遠', unit: '公尺', about: '一般重量的傢俱會滑這麼遠，越重滑得越近', least: 0, most: 1.6, step: 0.05 }),
+    force('knock', { name: '打飛多遠', unit: '公尺', about: `${BASE.mass} 公斤的傢俱會滑這麼遠，越重滑得越近`, least: 0, most: 1.6, step: 0.05 }),
     force('pull', { name: '吸過來多快', unit: '公尺／秒', about: '比對方走路快，被吸住就走不掉', least: 0, most: 4, step: 0.05 }),
     {
       ...field('again', { name: '隔多久再打中一次', unit: '秒', about: '0 是一次攻擊只打中同一個一次', least: 0, most: 3, step: 0.05, rare: !hit.again }),
@@ -320,6 +320,23 @@ function wrongNumbers(numbers: Numbers): { owner: string; key: string; problem: 
 /** Nothing moves faster than the rules allow. */
 export const farthestDash = (seconds: number) => Math.floor(TOP_SPEED * played(seconds) * 100) / 100;
 
+/**
+ * Numbers that are called something else now: `owner.key` as it was, and the key as it is. Published numbers, drafts
+ * and kept versions live longer than the program, so a key that has ever been published is found in here for good.
+ */
+const RENAMED: Record<string, string> = {};
+/** Numbers from any time under the names they have now. */
+export function withNames(numbers: Numbers, names = RENAMED): Numbers {
+  return Object.fromEntries(
+    Object.entries(numbers).map(([owner, values]) => {
+      const entries = Object.entries(values);
+      const was = ([key]: [string, number]) => `${owner}.${key}` in names;
+      // Where both are there, the present name counts.
+      return [owner, Object.fromEntries([...entries.filter(was).map(([key, v]) => [names[`${owner}.${key}`]!, v]), ...entries.filter((e) => !was(e))])];
+    }),
+  );
+}
+
 const inWords = (wrong: ReturnType<typeof wrongNumbers>) => wrong.map((w) => `${w.owner}.${w.key}: ${w.problem}`);
 function parse(text: string, shape: z.ZodType<Tuning>): { data: Tuning } | { issues: string[] } {
   if (text.length > TUNING_BYTES) return { issues: [`the file is larger than ${TUNING_BYTES / 1024} KiB`] };
@@ -330,7 +347,9 @@ function parse(text: string, shape: z.ZodType<Tuning>): { data: Tuning } | { iss
     return { issues: ['the file is not valid JSON'] };
   }
   const parsed = shape.safeParse(json);
-  return parsed.success ? { data: parsed.data } : { issues: parsed.error.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`) };
+  return parsed.success
+    ? { data: { ...parsed.data, numbers: withNames(parsed.data.numbers) } }
+    : { issues: parsed.error.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`) };
 }
 
 /** Reads a tuning that somebody brought. Anything unknown or not allowed is a problem. */
@@ -343,15 +362,24 @@ export function readTuning(text: string): { tuning: Tuning; issues: [] } | { tun
 
 /** The numbers this version of the program knows, right or wrong. */
 export function known(numbers: Numbers): Numbers {
-  const owners = tuningOwners().filter((owner) => numbers[owner]);
+  const named = withNames(numbers);
+  const owners = tuningOwners().filter((owner) => named[owner]);
   return withoutEmpty(
     Object.fromEntries(
       owners.map((owner) => {
         const keys = new Set(dialsOf(owner).map((d) => d.key));
-        return [owner, Object.fromEntries(Object.entries(numbers[owner]!).filter(([key, v]) => keys.has(key) && Number.isFinite(v)))];
+        return [owner, Object.fromEntries(Object.entries(named[owner]!).filter(([key, v]) => keys.has(key) && Number.isFinite(v)))];
       }),
     ),
   );
+}
+
+/** A short mark that is the same for the same numbers, by which two sides can tell whether they have the same. */
+export function fingerprint(numbers: Numbers): string {
+  const lines = Object.entries(numbers).flatMap(([owner, values]) => Object.entries(values).map(([key, v]) => `${owner}.${key}=${v}`));
+  let hash = 0x811c9dc5;
+  for (const c of lines.toSorted().join()) hash = Math.imul(hash ^ c.codePointAt(0)!, 0x01000193) >>> 0;
+  return hash.toString(36);
 }
 
 /**
