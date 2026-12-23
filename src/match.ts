@@ -124,8 +124,11 @@ function placeAll(world: World, scene: Scene, rules: Rules, list: Piece[], rando
   return seats;
 }
 
-/** People who are in the house from the start. */
-function addPeople(world: World, scene: Scene, rules: Rules, random: RandomState) {
+/** People who are in the house from the start. They cannot climb down from furniture, so they start on a floor. */
+function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState) {
+  const zones = whole.zones.filter((z) => world.storeys.some((floor) => Math.abs(z.top - floor) < 1e-6));
+  if (zones.length === 0) return;
+  const scene = { ...whole, zones };
   const used = new Map<string, number>();
   for (const { kind: id, count } of rules.mode.people) {
     for (let i = 0; i < count; i++) {

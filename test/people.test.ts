@@ -33,6 +33,13 @@ describe('babies', () => {
     }
   });
 
+  it('start on a floor, not on a counter', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { world } = createMatch(scene(allHouses[0]!), { ...babies, mode: { ...babies.mode, furniture: 8 } }, ['pouf', 'sofa'], kinds, seed);
+      for (const b of world.bodies.filter((x) => x.npc)) expect(b.z).toBe(0);
+    }
+  });
+
   it('can be seen like anybody, moving', () => {
     const w = worldOf();
     const me = put(w, 'vacuum', 5, 5);

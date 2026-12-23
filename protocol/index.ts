@@ -78,6 +78,8 @@ export interface Snapshot {
   tick: number;
   /** Last input that is contained in `me`. */
   ack: number;
+  /** How many inputs always wait on the server: 0 or 1 is right, more is needless delay, -1 is too few. */
+  spare: number;
   /** The receiver's own furniture in full, or null once it is broken. */
   me: Body | null;
   /** New in sight or changed since the last snapshot; complete records. */

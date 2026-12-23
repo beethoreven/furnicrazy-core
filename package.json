@@ -12,17 +12,14 @@
   ],
   "exports": {
     ".": {
-      "source": "./src/index.ts",
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
     "./content": {
-      "source": "./content/index.ts",
       "types": "./dist/content/index.d.ts",
       "default": "./dist/content/index.js"
     },
     "./protocol": {
-      "source": "./protocol/index.ts",
       "types": "./dist/protocol/index.d.ts",
       "default": "./dist/protocol/index.js"
     }
@@ -43,5 +40,9 @@
     "oxlint": "^1.99.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/beethoreven/furnicrazy-core.git"
   }
 }

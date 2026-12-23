@@ -31,7 +31,9 @@ npm run lint
 npm run build
 ```
 
-`npm run build` 產生 `dist`。開發時用 `--conditions=source` 可以直接使用 TypeScript 原始碼，不用先建置。
+`npm run build` 產生 `dist`，伺服器和網頁用的是這一份。
+
+發布：改 `package.json` 的版本，推送同名的標籤（例如 `v0.2.0`）。GitHub Actions 會測試、建置，並把套件放到該版本的 Release。
 
 ---
 
@@ -68,4 +70,6 @@ npm run lint
 npm run build
 ```
 
-`npm run build` writes `dist`. During development, `--conditions=source` uses the TypeScript source directly, without a build.
+`npm run build` writes `dist`, which is what the server and the web page use.
+
+To release, raise the version in `package.json` and push a tag of the same name, such as `v0.2.0`. GitHub Actions tests and builds it and attaches the package to that version's release.
