@@ -66,7 +66,7 @@ const BODY: Record<keyof Body, Omit<Dial, 'key'>> = {
   turn: { group: '身體', name: '轉身速度', unit: '度／秒', rare: true, least: 120, most: 1080, step: 20 },
   mass: { group: '身體', name: '重量', unit: '公斤', about: '越重越難推，被打飛也滑得越近', least: 15, most: 150, step: 5 },
   stepUp: { group: '身體', name: '一步跨得上多高', unit: '公尺', about: '樓梯一階最高 0.25，再低就上不了樓', rare: true, least: 0.25, most: 0.6, step: 0.05 },
-  sight: { group: '視野', name: '看得到多遠', unit: '公尺', about: '超過「畫面範圍」的部分，畫面的上下會看不到', least: 2, most: 9, step: 0.25 },
+  sight: { group: '視野', name: '視野範圍', unit: '公尺', about: '看得到多遠。超過「畫面範圍」的部分，畫面的上下會看不到', least: 2, most: 9, step: 0.25 },
   eye: { group: '視野', name: '眼睛高度', unit: '公尺', about: '越高，越能越過矮的東西看到後面', rare: true, least: 0.3, most: 2.2, step: 0.05 },
   safeFall: { group: '摔下來', name: '超過多高會暈', unit: '公尺', about: '流理台高 0.9，二樓高 2.6', least: 0.3, most: 4, step: 0.1 },
   dizzySeconds: { group: '摔下來', name: '暈多久', unit: '秒', least: 0.5, most: 8, step: 0.25 },
@@ -100,7 +100,7 @@ function hitDials(hit: Record<string, any>, at: string, group: string, part: str
     ...metres, ...where, ...(about && { about }), name, key: `${at}.${key}`, least, most, read: () => area[key], write: (v) => (area[key] = v),
   }); // prettier-ignore
   const angle = (read: () => number, write: (v: number) => void): Fitted => ({
-    key: `${at}.angle`, ...where, name: '攻擊角度', unit: '度', about: '180 是正前方半圈，360 是整圈', least: 10, most: 360, step: 5, read, write,
+    key: `${at}.angle`, ...where, name: '攻擊角度', unit: '度', about: '攻擊範圍的寬窄。180 是正前方半圈，360 是整圈', least: 10, most: 360, step: 5, read, write,
   }); // prettier-ignore
   const shape: Fitted[] =
     area.kind === 'cone'
@@ -156,7 +156,7 @@ function phaseDials(phase: Phase, at: string, group: string): Fitted[] {
   if (phase.dash !== undefined) {
     // Told as a distance: that stays the same when the time is changed.
     const distance = tidy(phase.dash * played(phase.seconds), 3);
-    list.push({ key: `${at}.dash`, group, name: '往前衝多遠', unit: '公尺', least: 0, most: 6, step: 0.05, after: `${at}.seconds`, read: () => distance, write: (v) => (phase.dash = v / played(phase.seconds)) }); // prettier-ignore
+    list.push({ key: `${at}.dash`, group, name: '往前衝多遠', unit: '公尺', about: '攻擊距離大多由它決定', least: 0, most: 6, step: 0.05, after: `${at}.seconds`, read: () => distance, write: (v) => (phase.dash = v / played(phase.seconds)) }); // prettier-ignore
   }
   for (const ref of [...(phase.enter ?? []), ...(phase.each ?? [])]) list.push(...refDials(ref, at.split('.')[0]!, group));
   return list;
@@ -179,8 +179,8 @@ function furnitureDials(f: Furniture, shared: Body): Fitted[] {
   const { jump } = f;
   const jumping: Fitted[] = jump
     ? [
-        { key: 'jump.height', group: '跳', name: '跳多高', unit: '公尺', about: '看起來的高度，不影響跳得上哪裡', least: 0, most: 1.5, step: 0.01, read: () => jump.height, write: (v) => (jump.height = v) },
-        { key: 'jump.seconds', group: '跳', name: '跳多久', unit: '秒', least: 0.1, most: 2, step: 0.05, read: () => jump.seconds, write: (v) => (jump.seconds = v) },
+        { key: 'jump.height', group: '跳', name: '跳躍高度', unit: '公尺', about: '看起來的高度，不影響跳得上哪裡', least: 0, most: 1.5, step: 0.01, read: () => jump.height, write: (v) => (jump.height = v) },
+        { key: 'jump.seconds', group: '跳', name: '跳躍時間', unit: '秒', least: 0.1, most: 2, step: 0.05, read: () => jump.seconds, write: (v) => (jump.seconds = v) },
         { key: 'jump.climb', group: '跳', name: '跳得上多高', unit: '公尺', about: '0 是跳不上任何東西；流理台是 0.9', least: 0, most: 2, step: 0.05, read: () => jump.climb ?? 0, write: (v) => (v > 0 ? (jump.climb = v) : delete jump.climb) },
       ] // prettier-ignore
     : [];
@@ -215,7 +215,7 @@ function personDials(p: Person, { mode }: Everything): Fitted[] {
     ...list,
     { key: 'comes', group: '被叫來', name: '碰到寶寶後多久進門', unit: '秒', least: 0.5, most: 15, step: 0.5, read: () => summon?.seconds ?? 2, write: (v) => summon && (summon.seconds = v) },
     { key: 'escape', group: '被叫來', name: '離寶寶多遠才逃得掉', unit: '公尺', about: '還要在大人看不到的地方躲好', least: 0, most: 10, step: 0.25, read: () => brain.escape!, write: (v) => { brain.escape = v; if (summon) summon.escape = v; } },
-    { key: 'sight', group: '被叫來', name: '看得到多遠', unit: '公尺', least: 2, most: 15, step: 0.5, read: () => brain.sight!, write: (v) => (brain.sight = v) },
+    { key: 'sight', group: '被叫來', name: '視野範圍', unit: '公尺', least: 2, most: 15, step: 0.5, read: () => brain.sight!, write: (v) => (brain.sight = v) },
   ]; // prettier-ignore
 }
 
