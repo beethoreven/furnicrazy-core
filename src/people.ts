@@ -39,7 +39,8 @@ const between = (world: World, [low, high]: [number, number]) => low + nextRando
 
 /** Lets everybody who is not furniture do one tick of what they do. */
 export function movePeople(world: World, rules: Rules) {
-  for (const body of [...world.bodies]) {
+  // Whoever leaves replaces the list, so going through this one stays safe.
+  for (const body of world.bodies) {
     if (!body.npc) continue;
     const ref = rules.kinds[body.kind]!.npc!.brain;
     rules.brains[ref.use]!.think({ world, rules, body, npc: body.npc }, ref.with);

@@ -33,19 +33,27 @@ function netOf(world: World): Net {
   const ground = world.storeys.map((floor, storey) => {
     const cells = new Float32Array(columns * rows).fill(Number.NaN);
     const here = world.solids.filter((s) => s.storey === storey);
-    const isStep = (id: string) => /\.\d+$/.test(id) && here.some((s) => s.id === id && s.stand);
-    const steps = here.filter((s) => s.stand && s.top > floor + 1e-6 && isStep(s.id));
+    // The steps of a stair are numbered; other things to stand on, such as a counter, are not for people.
+    const steps = here.filter((s) => s.stand && s.top > floor + 1e-6 && /\.\d+$/.test(s.id));
     const walls = here.filter((s) => s.blocksMove && s.top > floor + 1e-6 && !steps.includes(s) && !doors.has(s.id));
-    const level = floors.filter((s) => s.storey === storey);
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const x = (column + 0.5) * CELL;
-        const y = (row + 0.5) * CELL;
-        const step = steps.find((s) => covers(s, x, y));
-        if (!step && !level.some((s) => covers(s, x, y))) continue;
-        const near = (s: (typeof walls)[number]) => (s.x - x) ** 2 + (s.y - y) ** 2 < (outerRadius(s) + CLEARANCE) ** 2 && distanceTo(s, x, y) < CLEARANCE;
-        if (!walls.some(near)) cells[row * columns + column] = step ? step.top : floor;
+    /** Visits the cells whose middle lies within `reach` of a solid. */
+    const around = (s: (typeof here)[number], reach: number, visit: (cell: number, x: number, y: number) => void) => {
+      const r = outerRadius(s) + reach;
+      for (let row = Math.max(0, Math.floor((s.y - r) / CELL)); row < Math.min(rows, Math.ceil((s.y + r) / CELL)); row++) {
+        for (let column = Math.max(0, Math.floor((s.x - r) / CELL)); column < Math.min(columns, Math.ceil((s.x + r) / CELL)); column++) {
+          visit(row * columns + column, (column + 0.5) * CELL, (row + 0.5) * CELL);
+        }
       }
+    };
+    for (const s of [...floors.filter((f) => f.storey === storey), ...steps]) {
+      around(s, 0, (cell, x, y) => {
+        if (covers(s, x, y)) cells[cell] = s.top;
+      });
+    }
+    for (const s of walls) {
+      around(s, CLEARANCE, (cell, x, y) => {
+        if (distanceTo(s, x, y) < CLEARANCE) cells[cell] = Number.NaN;
+      });
     }
     return cells;
   });
