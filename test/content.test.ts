@@ -1,0 +1,151 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { allFurniture, allNpcs, allObjects, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
+import { builtInEffects, builtInVictories, defineRules, loadScene, type SceneFile } from '../src/index.ts';
+
+const load = (change: (file: any) => void) => {
+  const file = structuredClone(demoHouse) as SceneFile;
+  change(file);
+  return () => loadScene(JSON.stringify(file), objectRules);
+};
+
+describe('content', () => {
+  it('is never named by the rules', () => {
+    const names = [...allFurniture.map((f) => f.id), ...allNpcs.map((n) => n.id), ...allObjects.map((o) => o.rules.id), classic.id, demoHouse.id];
+    for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))) {
+      const text = readFileSync(`src/${file}`, 'utf8');
+      for (const name of names) expect(text.includes(`'${name}`), `${file} names ${name}`).toBe(false);
+    }
+  });
+
+  it('gives every piece of furniture the same weight and speed for now', () => {
+    const { kinds } = makeRules();
+    for (const key of ['mass', 'speed', 'turn', 'hp', 'stepUp'] as const) expect(new Set(Object.values(kinds).map((k) => k[key])).size, key).toBe(1);
+  });
+
+  it('has every motion that its models refer to', () => {
+    for (const f of allFurniture)
+      for (const slot of ['attack', 'skill'] as const) if (f[slot]) expect(f.model.motions?.[slot], `${f.id}.${slot}`).toBeDefined();
+  });
+
+  it('has openings wide enough for all furniture', () => {
+    const widest = Math.max(...allFurniture.map((f) => Math.max(f.size.width, f.size.depth))) * 100;
+    for (const wall of demoHouse.walls) for (const o of wall.openings ?? []) if (o.id !== 'front') expect(o.to - o.from).toBeGreaterThan(widest);
+  });
+
+  it('reports a misspelt behaviour with its place', () => {
+    const bad = {
+      id: 'x',
+      cooldown: 0,
+      interruptedBy: [],
+      retryAfter: 0,
+      reveals: true,
+      phases: [{ name: 'a', seconds: 1, move: 0, exit: [{ use: 'self.hidee' }] }],
+    };
+    expect(() => defineRules({ actions: [bad], kinds: [], effects: builtInEffects, victories: builtInVictories, mode: classic })).toThrow(
+      'x.phases[0].exit[0]: unknown effect "self.hidee"',
+    );
+  });
+});
+
+describe('scene files', () => {
+  it('load as they are', () => {
+    expect(load(() => {})().movers.map((m) => m.id)).toEqual(['door_1', 'door_2']);
+  });
+
+  const broken: [string, (f: any) => void, string][] = [
+    [
+      'an unknown field',
+      (f) => {
+        f.onLoad = 'x';
+      },
+      'Unrecognized key',
+    ],
+    [
+      'a link as a look',
+      (f) => {
+        f.walls[0].look = 'https://x';
+      },
+      'walls.0.look',
+    ],
+    [
+      'a fraction of a centimetre',
+      (f) => {
+        f.objects[0].at[0] = 1.5;
+      },
+      'objects.0.at.0',
+    ],
+    [
+      'an object that is really a property of every object',
+      (f) => {
+        f.objects[0].object = 'constructor';
+      },
+      'unknown object "constructor"',
+    ],
+    [
+      'too many objects',
+      (f) => {
+        f.objects = Array(301).fill(f.objects[0]);
+      },
+      'objects',
+    ],
+    [
+      'steps that are too high',
+      (f) => {
+        f.stairs[1].steps = 5;
+      },
+      'each step is 30 cm high',
+    ],
+    [
+      'a stair that misses its goal',
+      (f) => {
+        f.stairs[0].area[1] = 90;
+      },
+      'does not meet',
+    ],
+    [
+      'a zone inside a counter',
+      (f) => {
+        f.zones[0].area = [20, 20, 200, 200];
+      },
+      'overlaps "counter_1"',
+    ],
+    [
+      'a stretched shelf',
+      (f) => {
+        f.objects[1].size = [300, 40];
+      },
+      'cannot have this size',
+    ],
+    [
+      'an opening outside its wall',
+      (f) => {
+        f.walls[1].openings[0].to = 5000;
+      },
+      'walls',
+    ],
+    [
+      'the same id twice',
+      (f) => {
+        f.objects[1].id = 'counter_1';
+      },
+      'already used',
+    ],
+    [
+      'a second storey, which the rules do not play yet',
+      (f) => {
+        f.storeys.push({ id: 'upper', floor: 280 });
+      },
+      'storeys',
+    ],
+    [
+      'a future version',
+      (f) => {
+        f.formatVersion = 2;
+      },
+      'formatVersion',
+    ],
+  ];
+  for (const [name, change, message] of broken) it(`refuse ${name}`, () => expect(load(change)).toThrow(message));
+  it('refuse text that is not JSON', () => expect(() => loadScene('{', objectRules)).toThrow('not valid JSON'));
+});

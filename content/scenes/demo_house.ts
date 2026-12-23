@@ -1,0 +1,102 @@
+import type { SceneFile } from '../../src/scene/format.ts';
+
+const storey = 'ground';
+export const demoHouse: SceneFile = {
+  format: 'scene',
+  formatVersion: 1,
+  id: 'demo_house',
+  name: '示範小屋',
+  author: 'furnicrazy',
+  size: [1200, 900],
+  storeys: [{ id: storey, floor: 0 }],
+  surfaces: [
+    { id: 'kitchen', storey, area: [0, 0, 500, 450], look: 'tile', tags: ['kitchen'] },
+    { id: 'hall', storey, area: [0, 450, 500, 450], look: 'plank', tags: ['hall'] },
+    { id: 'tatami', storey, area: [500, 0, 700, 500], look: 'tatami', tags: ['japanese'] },
+    { id: 'living', storey, area: [500, 500, 700, 400], look: 'plank', tags: ['living'] },
+  ],
+  walls: [
+    {
+      id: 'outer',
+      storey,
+      path: [
+        [0, 0],
+        [1200, 0],
+        [1200, 900],
+        [0, 900],
+        [0, 0],
+      ],
+      thickness: 14,
+      height: 240,
+      look: 'plaster',
+      openings: [{ id: 'front', segment: 3, from: 180, to: 280 }],
+    },
+    {
+      id: 'divider',
+      storey,
+      path: [
+        [500, 0],
+        [500, 900],
+      ],
+      thickness: 10,
+      height: 240,
+      look: 'plaster',
+      openings: [
+        { id: 'door', segment: 0, from: 150, to: 390 },
+        { id: 'passage', segment: 0, from: 640, to: 860 },
+      ],
+    },
+    {
+      id: 'west',
+      storey,
+      path: [
+        [0, 450],
+        [500, 450],
+      ],
+      thickness: 10,
+      height: 240,
+      look: 'plaster',
+      openings: [{ id: 'passage', segment: 0, from: 140, to: 360 }],
+    },
+    {
+      id: 'east',
+      storey,
+      path: [
+        [500, 500],
+        [1200, 500],
+      ],
+      thickness: 10,
+      height: 240,
+      look: 'plaster',
+      openings: [{ id: 'door', segment: 0, from: 380, to: 620 }],
+    },
+  ],
+  objects: [
+    { id: 'counter_1', storey, object: 'counter', at: [170, 38], turn: 0, size: [320, 60] },
+    { id: 'shelf_1', storey, object: 'shelf_tall', at: [425, 28], turn: 0 },
+    { id: 'door_1', storey, object: 'sliding_door', at: [500, 270], turn: 270, size: [240, 6] },
+    { id: 'door_2', storey, object: 'sliding_door', at: [1000, 500], turn: 0, size: [240, 6] },
+    { id: 'front_door', storey, object: 'house_door', at: [0, 670], turn: 90 },
+    { id: 'cabinet_1', storey, object: 'cabinet_low', at: [600, 28], turn: 0 },
+    { id: 'table_1', storey, object: 'tea_table', at: [850, 250], turn: 0 },
+    { id: 'shelf_2', storey, object: 'shelf_tall', at: [1172, 120], turn: 90 },
+    { id: 'tv_1', storey, object: 'tv_board', at: [700, 872], turn: 0 },
+    { id: 'shelf_3', storey, object: 'shelf_tall', at: [1172, 700], turn: 90 },
+    { id: 'loft_1', storey, object: 'loft', at: [1080, 840], turn: 0 },
+    { id: 'shoes', storey, object: 'cabinet_low', at: [28, 520], turn: 90 },
+  ],
+  stairs: [
+    { id: 'steps_1', area: [250, 68, 80, 100], climb: 'north', from: 'kitchen', to: 'counter_1.top', steps: 4, look: 'steps' },
+    { id: 'steps_2', area: [830, 800, 150, 80], climb: 'east', from: 'living', to: 'loft_1.top', steps: 6, look: 'steps' },
+  ],
+  zones: [
+    { id: 'z_kitchen', surface: 'kitchen', area: [20, 190, 460, 240], max: 8 },
+    { id: 'z_counter', surface: 'counter_1.top', area: [10, 8, 230, 60], max: 2 },
+    { id: 'z_hall', surface: 'hall', area: [60, 470, 420, 410], max: 9 },
+    { id: 'z_tatami_west', surface: 'tatami', area: [520, 60, 250, 420], max: 8 },
+    { id: 'z_tatami_east', surface: 'tatami', area: [930, 20, 210, 460], max: 7 },
+    { id: 'z_living', surface: 'living', area: [520, 520, 620, 240], max: 12 },
+  ],
+  entrances: [{ id: 'front', at: [40, 670], tags: ['adult'] }],
+  players: [2, 8],
+};

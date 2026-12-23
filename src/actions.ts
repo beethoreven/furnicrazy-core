@@ -1,0 +1,71 @@
+import type { Body, Phase, World } from './model.ts';
+import type { Rules } from './rules.ts';
+
+export const toTicks = (world: World, seconds: number) => Math.max(1, Math.round(seconds * world.hz));
+
+export function currentPhase(rules: Rules, body: Body): Phase | null {
+  const running = body.actor?.action;
+  return running ? rules.actions[running.id]!.phases[running.phase]! : null;
+}
+
+export function reveal(world: World, body: Body) {
+  if (!body.actor?.hidden) return;
+  body.actor.hidden = false;
+  body.actor.revealedTick = world.tick;
+}
+
+export function startAction(world: World, rules: Rules, body: Body, id: string, target: string | null = null) {
+  const actor = body.actor;
+  const def = rules.actions[id];
+  if (!actor || !def || actor.action || body.fall || (actor.cooldowns[id] ?? 0) > 0) return false;
+  // While hidden, an action either reveals or does not start: nothing may change that others could notice.
+  if (actor.hidden && !def.reveals) return false;
+  if (def.reveals) reveal(world, body);
+  actor.action = { id, phase: 0, ticks: 0, dx: body.ux, dy: body.uy, target, hits: {} };
+  return true;
+}
+
+/** Clears the running action and anything it had changed on the body, however it ended. */
+function endAction(rules: Rules, body: Body) {
+  body.actor!.action = null;
+  body.stepUp = rules.kinds[body.kind]!.stepUp;
+}
+
+export function interrupt(world: World, rules: Rules, body: Body, reason: string) {
+  const running = body.actor?.action;
+  if (!running) return;
+  const def = rules.actions[running.id]!;
+  if (!def.interruptedBy.includes(reason)) return;
+  endAction(rules, body);
+  body.actor!.cooldowns[running.id] = toTicks(world, def.retryAfter);
+  world.events.push({ type: 'interrupted', body: body.id, action: running.id, reason });
+}
+
+/** Puts an action on the body whatever it was doing. */
+export function forceAction(world: World, rules: Rules, body: Body, id: string) {
+  if (!body.actor) return;
+  interrupt(world, rules, body, 'forced');
+  endAction(rules, body);
+  body.actor.cooldowns[id] = 0;
+  startAction(world, rules, body, id);
+}
+
+export function advanceAction(world: World, rules: Rules, body: Body) {
+  const running = body.actor!.action!;
+  const def = rules.actions[running.id]!;
+  const phase = def.phases[running.phase]!;
+  const total = toTicks(world, phase.seconds);
+  const progress = (running.ticks + 1) / total;
+  const run = (moment: 'enter' | 'each' | 'exit') => {
+    for (const ref of phase[moment] ?? []) rules.effects[ref.use]!.run({ world, rules, body, action: running, progress }, ref.with);
+  };
+  if (running.ticks === 0) run('enter');
+  run('each');
+  if (++running.ticks < total) return;
+  run('exit');
+  running.phase++;
+  running.ticks = 0;
+  if (running.phase < def.phases.length) return;
+  endAction(rules, body);
+  body.actor!.cooldowns[running.id] = toTicks(world, def.cooldown);
+}

@@ -1,0 +1,153 @@
+import { separate, supportAt } from './ground.ts';
+import { rotate, toCentimetre } from './math.ts';
+import type { Actor, Body, Kind, World } from './model.ts';
+import { nextRandom, seedRandom, type RandomState } from './random.ts';
+import { ContentError, type Rules } from './rules.ts';
+import type { Rect, Scene, Zone } from './scene/compile.ts';
+import { contact, type Placed } from './shapes.ts';
+
+export const TICKS_PER_SECOND = 30;
+/** Free space around furniture at the start, metres. */
+const SPACING = 0.12;
+const LONG_AGO = -1e9;
+
+const areaShape = (r: Rect): Placed => ({ x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, ux: 1, uy: 0, hx: (r[2] - r[0]) / 2, hy: (r[3] - r[1]) / 2, r: 0 });
+
+export function makeBody(kind: Kind, id: number, x: number, y: number, z: number, support: string, facing: [number, number], actor: Actor | null): Body {
+  return {
+    id,
+    kind: kind.id,
+    x,
+    y,
+    z,
+    support,
+    ux: facing[0],
+    uy: facing[1],
+    hx: kind.depth / 2,
+    hy: kind.width / 2,
+    r: 0,
+    height: kind.height,
+    mass: kind.mass,
+    speed: kind.speed,
+    turn: kind.turn,
+    stepUp: kind.stepUp,
+    vx: 0,
+    vy: 0,
+    travelX: 0,
+    travelY: 0,
+    fall: null,
+    hitTick: LONG_AGO,
+    actor,
+  };
+}
+export const makeActor = (kind: Kind): Actor => ({ hp: kind.hp, hidden: true, revealedTick: LONG_AGO, action: null, cooldowns: {} });
+
+export function createWorld(scene: Scene, seed: number): World {
+  return {
+    tick: 0,
+    hz: TICKS_PER_SECOND,
+    solids: structuredClone(scene.solids),
+    movers: structuredClone(scene.movers),
+    bodies: [],
+    debris: [],
+    damage: [],
+    events: [],
+    random: { placement: seedRandom(seed, 'placement'), play: seedRandom(seed, 'play') },
+    out: [],
+    winners: null,
+  };
+}
+
+interface Piece {
+  kind: string;
+  /** Player's place in `picks`, or null for a decoy. */
+  seat: number | null;
+  /** The match cannot start without it. */
+  needed: boolean;
+}
+
+/**
+ * Starts a match: one piece of furniture per player and decoys up to the mode's total, all hidden.
+ * Players and decoys go through one shuffled list and one placement routine, so neither ids, order nor position tell them apart.
+ * Decoys that find no room are left out.
+ */
+export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKinds: string[], seed: number): { world: World; seats: number[] } {
+  const [least, most] = rules.mode.players;
+  if (picks.length < least || picks.length > most) throw new ContentError([`${rules.mode.id} needs ${least} to ${most} players`]);
+  for (const kind of [...picks, ...decoyKinds]) if (!Object.hasOwn(rules.kinds, kind)) throw new ContentError([`unknown furniture "${kind}"`]);
+
+  const world = createWorld(scene, seed);
+  const random = world.random.placement!;
+  // Every kind that was picked has at least one decoy twin, otherwise it would stand out.
+  const needed: Piece[] = [
+    ...picks.map((kind, seat) => ({ kind, seat, needed: true })),
+    ...[...new Set(picks)].map((kind) => ({ kind, seat: null, needed: true })),
+  ];
+  for (let total = Math.max(rules.mode.furniture, needed.length); total >= needed.length; total--) {
+    const list = [...needed];
+    while (list.length < total) list.push({ kind: decoyKinds[Math.floor(nextRandom(random) * decoyKinds.length)]!, seat: null, needed: false });
+    shuffle(list, random);
+    // Large pieces first, while there is room for them. Pieces of one kind keep their shuffled order.
+    const floorSpace = ({ kind }: Piece) => rules.kinds[kind]!.width * rules.kinds[kind]!.depth;
+    list.sort((a, b) => floorSpace(b) - floorSpace(a));
+    const seats = placeAll(world, scene, rules, list, random);
+    if (seats) return { world, seats };
+  }
+  throw new ContentError([`"${scene.id}" has no room for ${picks.length} players`]);
+}
+
+/** Returns the body of every seat, or null if something that is needed did not fit. */
+function placeAll(world: World, scene: Scene, rules: Rules, list: Piece[], random: RandomState): number[] | null {
+  world.bodies = [];
+  const seats: number[] = [];
+  const used = new Map<string, number>();
+  for (const { kind: id, seat, needed } of list) {
+    const kind = rules.kinds[id]!;
+    const body = findPlace(world, scene, kind, world.bodies.length + 1, used, random);
+    if (!body && needed) return null;
+    if (!body) continue;
+    if (seat !== null) {
+      body.actor = makeActor(kind);
+      seats[seat] = body.id;
+    }
+    world.bodies.push(body);
+  }
+  return seats;
+}
+
+function shuffle<T>(list: T[], random: RandomState) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRandom(random) * (i + 1));
+    [list[i], list[j]] = [list[j]!, list[i]!];
+  }
+}
+
+function findPlace(world: World, scene: Scene, kind: Kind, id: number, used: Map<string, number>, random: RandomState): Body | null {
+  for (let attempt = 0; attempt < 2000; attempt++) {
+    const zone = scene.zones[Math.floor(nextRandom(random) * scene.zones.length)]!;
+    const x = toCentimetre(zone.area[0] + nextRandom(random) * (zone.area[2] - zone.area[0]));
+    const y = toCentimetre(zone.area[1] + nextRandom(random) * (zone.area[3] - zone.area[1]));
+    const facing = rotate(1, 0, (Math.floor(nextRandom(random) * 256) / 256) * 2 * Math.PI);
+    const body = makeBody(kind, id, x, y, zone.top, zone.surface, facing, null);
+    if ((used.get(zone.id) ?? 0) >= zone.max || !fits(world, scene, body, zone)) continue;
+    used.set(zone.id, (used.get(zone.id) ?? 0) + 1);
+    return body;
+  }
+  return null;
+}
+
+function fits(world: World, scene: Scene, body: Body, zone: Zone) {
+  const ex = body.hx * Math.abs(body.ux) + body.hy * Math.abs(body.uy);
+  const ey = body.hx * Math.abs(body.uy) + body.hy * Math.abs(body.ux);
+  const [x0, y0, x1, y1] = zone.area;
+  if (body.x - ex < x0 || body.x + ex > x1 || body.y - ey < y0 || body.y + ey > y1) return false;
+  if (scene.clear.some((r) => contact(areaShape(r), body))) return false;
+  if (world.bodies.some((other) => contact({ ...body, r: SPACING }, other))) return false;
+  const trial = { ...body };
+  separate(trial, world.solids);
+  if (Math.abs(trial.x - body.x) + Math.abs(trial.y - body.y) > 1e-9) return false;
+  const under = supportAt(body, body.x, body.y, world.solids);
+  if (!under || Math.abs(under.top - zone.top) > 1e-6) return false;
+  body.support = under.id;
+  return true;
+}

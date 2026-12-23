@@ -1,0 +1,103 @@
+import { advanceAction, currentPhase, forceAction, interrupt, reveal, startAction } from './actions.ts';
+import { continueFall, moveUnderOwnPower } from './ground.ts';
+import { clamp, length } from './math.ts';
+import type { Body, Intent, World } from './model.ts';
+import { reachableMover } from './movers.ts';
+import { pushBodies } from './push.ts';
+import type { Rules } from './rules.ts';
+
+/** A hidden body must get at least this share of the way it asked for; otherwise the key press is ignored altogether. */
+const REAL_MOVE = 0.25;
+
+/** Advances the match by one tick. `intents` is keyed by body id. */
+export function step(world: World, rules: Rules, intents: ReadonlyMap<number, Intent>) {
+  if (world.winners) return;
+  world.tick++;
+  world.events = [];
+  for (const body of world.bodies) {
+    body.travelX = body.travelY = 0;
+    if (body.actor) act(world, rules, body, intents.get(body.id));
+  }
+  const walking = new Set<Body>();
+  for (const body of world.bodies) if (move(world, rules, body, intents.get(body.id))) walking.add(body);
+  pushBodies(world, { isAnchored: (body) => currentPhase(rules, body)?.anchored === true, isWalking: (body) => walking.has(body) });
+  settleDamage(world, rules);
+  const { use, with: params } = rules.mode.victory;
+  world.winners = rules.victories[use]!.decide(world, params);
+}
+
+function act(world: World, rules: Rules, body: Body, intent: Intent | undefined) {
+  const actor = body.actor!;
+  for (const id in actor.cooldowns) actor.cooldowns[id] = Math.max(0, actor.cooldowns[id]! - 1);
+  if (intent && (intent.mx !== 0 || intent.my !== 0)) interrupt(world, rules, body, 'move');
+  if (intent?.press === 'use') {
+    const mover = reachableMover(world, body);
+    if (mover && startAction(world, rules, body, mover.action, mover.id)) {
+      if (mover.open >= 1) mover.opening = false;
+      else if (mover.open <= 0) mover.opening = true;
+    }
+  } else if (intent?.press) {
+    const id = rules.kinds[body.kind]!.slots[intent.press];
+    if (id) startAction(world, rules, body, id);
+  }
+  if (actor.action) advanceAction(world, rules, body);
+}
+
+function wish(rules: Rules, body: Body, intent: Intent | undefined): [number, number] {
+  const phase = currentPhase(rules, body);
+  const running = body.actor?.action;
+  if (phase?.dash && running) return [running.dx * phase.dash, running.dy * phase.dash];
+  if (!body.actor || !intent) return [0, 0];
+  const mx = clamp(intent.mx, -1, 1);
+  const my = clamp(intent.my, -1, 1);
+  const speed = (body.speed * (phase?.move ?? 1)) / Math.max(1, length(mx, my));
+  return [mx * speed, my * speed];
+}
+
+/** Returns whether the body walked by itself. */
+function move(world: World, rules: Rules, body: Body, intent: Intent | undefined): boolean {
+  if (body.fall) {
+    const height = continueFall(body);
+    if (height === null) return false;
+    world.events.push({ type: 'landed', body: body.id, height });
+    const { safe, action } = rules.kinds[body.kind]!.fall;
+    if (height > safe) forceAction(world, rules, body, action);
+    return false;
+  }
+  let [wx, wy] = wish(rules, body, intent);
+  if (body.actor?.hidden && (wx !== 0 || wy !== 0)) {
+    const trial: Body = { ...body, vx: 0, vy: 0 };
+    moveUnderOwnPower(world, trial, wx, wy);
+    const gained = (trial.x - body.x) * wx + (trial.y - body.y) * wy;
+    if (gained >= (REAL_MOVE * (wx * wx + wy * wy)) / world.hz) reveal(world, body);
+    else wx = wy = 0;
+  }
+  if (wx !== 0 || wy !== 0 || body.vx !== 0 || body.vy !== 0) moveUnderOwnPower(world, body, wx, wy);
+  return wx !== 0 || wy !== 0;
+}
+
+/** All damage of a tick lands together, so the order of bodies never decides who wins a trade. */
+function settleDamage(world: World, rules: Rules) {
+  const gone: number[] = [];
+  for (const { to, by, amount, cause } of world.damage) {
+    const body = world.bodies.find((b) => b.id === to);
+    if (!body?.actor) continue;
+    const before = body.actor.hp;
+    body.actor.hp -= amount;
+    world.events.push({ type: 'hit', by, to, damage: amount });
+    interrupt(world, rules, body, 'damage');
+    if (rules.mode.hurtReveals) reveal(world, body);
+    if (before > 0 && body.actor.hp <= 0) {
+      gone.push(to);
+      world.events.push({ type: 'eliminated', body: to, by, cause });
+    }
+  }
+  world.damage = [];
+  if (gone.length === 0) return;
+  world.out.push(gone.sort((a, b) => a - b));
+  for (const body of world.bodies) {
+    if (gone.includes(body.id))
+      world.debris.push({ id: body.id, kind: body.kind, x: body.x, y: body.y, z: body.fall?.toZ ?? body.z, ux: body.ux, uy: body.uy });
+  }
+  world.bodies = world.bodies.filter((b) => !gone.includes(b.id));
+}
