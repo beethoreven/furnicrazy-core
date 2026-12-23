@@ -99,3 +99,4 @@ export function makeRules(mode: Mode = classic): Rules {
     mode,
   });
 }
+export { problemsWith } from './check_house.ts';

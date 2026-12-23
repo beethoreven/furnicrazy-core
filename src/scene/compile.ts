@@ -72,6 +72,12 @@ function block(id: string, r: Rect, bottom: number, top: number, more: Partial<S
   };
 }
 
+/** Where something is in the file, told by the id of the thing instead of its place in a list. */
+function nameOf(json: unknown, [list, place, ...rest]: PropertyKey[]): string {
+  const item = (json as Record<PropertyKey, { id?: unknown }[]> | null)?.[list!]?.[place as number];
+  return [list, typeof item?.id === 'string' ? item.id : place, ...rest].filter((part) => part !== undefined).join('.');
+}
+
 /** Reads an untrusted scene file. Throws ContentError with every problem found. */
 export function loadScene(text: string, objects: Record<string, SceneObject>): Scene {
   if (text.length > LIMITS.bytes) throw new ContentError([`the file is larger than ${LIMITS.bytes / 1024} KiB`]);
@@ -82,7 +88,7 @@ export function loadScene(text: string, objects: Record<string, SceneObject>): S
     throw new ContentError(['the file is not valid JSON']);
   }
   const parsed = sceneSchema.safeParse(json);
-  if (!parsed.success) throw new ContentError(parsed.error.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`));
+  if (!parsed.success) throw new ContentError(parsed.error.issues.map((i) => `${nameOf(json, i.path) || 'file'}: ${i.message}`));
   return compileScene(parsed.data, objects);
 }
 

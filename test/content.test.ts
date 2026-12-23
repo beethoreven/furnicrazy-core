@@ -78,14 +78,14 @@ describe('scene files', () => {
       (f) => {
         f.walls[0].look = 'https://x';
       },
-      'walls.0.look',
+      'walls.outer.look',
     ],
     [
       'a fraction of a centimetre',
       (f) => {
         f.objects[0].at[0] = 1.5;
       },
-      'objects.0.at.0',
+      'objects.counter_1.at.0',
     ],
     [
       'an object that is really a property of every object',
