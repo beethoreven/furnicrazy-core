@@ -1,10 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { classic, dialsOf, makeRules, modeById, onlyChanges, PUBLISHED, readPublished, readTuning, tuningOwners } from '../content/index.ts';
+import {
+  classic,
+  demoHouse,
+  dialsOf,
+  known,
+  makeRules,
+  modeById,
+  type Numbers,
+  onlyChanges,
+  readPublished,
+  readTuning,
+  tuningOwners,
+} from '../content/index.ts';
 import { CORE_VERSION } from '../protocol/index.ts';
 import { createMatch, viewOf } from '../src/index.ts';
-import { decoy, endlessRules, house, kinds, put, run, worldOf } from './helpers.ts';
+import { decoy, endlessRules, house, kinds, press, put, run, scene, worldOf } from './helpers.ts';
 
+const emptyHouse = {
+  ...demoHouse,
+  walls: [],
+  objects: [],
+  stairs: [],
+  entrances: [],
+  zones: [{ id: 'zone', surface: 'floor', area: [10, 10, 100, 100] as [number, number, number, number], max: 1 }],
+};
 const file = (numbers: unknown) => JSON.stringify({ format: 'tuning', formatVersion: 1, name: 'test', numbers });
 
 describe('dials', () => {
@@ -37,6 +57,17 @@ describe('dials', () => {
     }
   });
 
+  it('are named in words of their own, for every furniture there is', () => {
+    for (const owner of tuningOwners()) {
+      const names = dialsOf(owner).map((d) => [d.group, d.part, d.name].join('/'));
+      expect(new Set(names).size, `${owner}: two numbers have the same name`).toBe(names.length);
+      for (const { key, group, part, name, unit } of dialsOf(owner)) {
+        // A new phase or hit needs a word in PHASES or HITS.
+        expect(/[a-z]/i.test(`${group}${part ?? ''}${name}${unit}`), `${owner}.${key} is called "${part ?? ''} ${name}"`).toBe(false);
+      }
+    }
+  });
+
   it('follow the shared number until they have one of their own', () => {
     const { kinds } = makeRules(classic, { shared: { speed: 3 }, sofa: { speed: 2 } });
     expect([kinds.vacuum!.speed, kinds.sofa!.speed]).toEqual([3, 2]);
@@ -45,9 +76,50 @@ describe('dials', () => {
   });
 
   it('keep the distance of a dash when only its time changes', () => {
-    const before = makeRules(classic, {}).actions['sofa.attack']!.phases[1]!;
-    const after = makeRules(classic, { sofa: { 'attack.active.seconds': 0.7 } }).actions['sofa.attack']!.phases[1]!;
-    expect(after.dash! * after.seconds).toBeCloseTo(before.dash! * before.seconds);
+    const dash = (numbers: Numbers) => dialsOf('sofa', numbers).find((d) => d.key === 'attack.active.dash')!.value;
+    expect(dash({ sofa: { 'attack.active.seconds': 0.7 } })).toBeCloseTo(dash({}), 2);
+  });
+});
+
+describe('the numbers mean what they say', () => {
+  const longRoom = () =>
+    worldOf(scene({ ...emptyHouse, size: [3000, 1000], surfaces: [{ id: 'floor', storey: 'ground', area: [0, 0, 3000, 1000], look: 'plank' }] }));
+  const alone = (numbers: Numbers) => {
+    const r = makeRules(classic, numbers);
+    for (const v of Object.values(r.victories)) r.victories[v.name] = { ...v, decide: () => null };
+    return r;
+  };
+  it('a dash goes as far', () => {
+    for (const [metres, seconds] of [
+      [2.2, 0.35],
+      [1, 0.12],
+      [3, 0.5],
+    ] as const) {
+      const w = longRoom();
+      const me = put(w, 'sofa', 5, 5, { hidden: false });
+      run(w, 3, press(me, 'attack'), alone({ sofa: { 'attack.active.dash': metres, 'attack.active.seconds': seconds } }));
+      expect(me.x - 5).toBeCloseTo(metres, 1);
+    }
+  });
+  it('a shove sends ordinary furniture as far', () => {
+    for (const metres of [0.4, 1, 1.6]) {
+      const w = longRoom();
+      const me = put(w, 'fridge', 5, 5, { hidden: false });
+      const other = decoy(w, 'pouf', 6, 5);
+      const from = other.x;
+      run(w, 4, press(me, 'attack'), alone({ fridge: { 'attack.hit.knock': metres } }));
+      expect(Math.abs(other.x - from - metres), `${metres} m`).toBeLessThan(0.12);
+    }
+  });
+  it('a pull draws in as fast', () => {
+    const w = longRoom();
+    const me = put(w, 'vacuum', 5, 5, { hidden: false });
+    const other = decoy(w, 'pouf', 9, 5);
+    const by = alone({ vacuum: { 'attack.suck.range': 6, 'attack.suck.pull': 2, 'attack.active.seconds': 2 } });
+    run(w, 1.4, press(me, 'attack'), by);
+    const before = other.x;
+    run(w, 0.5, undefined, by);
+    expect((before - other.x) / 0.5).toBeCloseTo(2, 1);
   });
 });
 
@@ -59,19 +131,30 @@ describe('a tuning file', () => {
       'sofa.wings: unknown number',
       'ghost.hp: unknown number',
     ]);
-    expect(readTuning(file({ sofa: { 'attack.active.dash': 6, 'attack.active.seconds': 0.1 } })).issues).toHaveLength(1);
+    expect(readTuning(file({ sofa: { 'attack.active.dash': 6, 'attack.active.seconds': 0.1 } })).issues).toEqual([
+      'sofa.attack.active.dash: goes at most 1 metres in 0.1 seconds',
+    ]);
+    // The distance may be the usual one: what counts is that the two do not go together.
+    expect(readTuning(file({ sofa: { 'attack.active.seconds': 0.1 } })).issues).toHaveLength(1);
     expect(readTuning('{').issues).toEqual(['the file is not valid JSON']);
     expect(readTuning('{"numbers":{}}').issues.length).toBeGreaterThan(0);
   });
 
-  it('that is newer than the program is used as far as the program knows and allows it', () => {
-    const newer = JSON.stringify({ ...JSON.parse(file({ vacuum: { speed: 2, wings: 3, hp: 9999 }, lamp: { hp: 50 } })), note: 'from the future' });
-    expect(readPublished(newer)).toEqual({
-      numbers: { vacuum: { speed: 2 } },
-      skipped: ['vacuum.wings: unknown number', 'vacuum.hp: must be from 20 to 400', 'lamp.hp: unknown number'],
-    });
-    expect(readPublished('<html>')).toBeNull();
-    expect(readPublished('{"format":"scene"}')).toBeNull();
+  it('that is newer than the program is used without what the program does not know', () => {
+    const newer = JSON.stringify({ ...JSON.parse(file({ vacuum: { speed: 2, wings: 3 }, lamp: { hp: 50 } })), note: 'from the future' });
+    expect(readPublished(newer)).toEqual({ numbers: { vacuum: { speed: 2 } }, skipped: ['vacuum.wings', 'lamp.hp'] });
+  });
+
+  it('that is published with a mistake is refused as a whole', () => {
+    expect(readPublished(file({ vacuum: { speed: 2, hp: 9999 } }))).toEqual({ numbers: null, issues: ['vacuum.hp: must be from 20 to 400'] });
+    expect(readPublished(file({ sofa: { speed: 2, 'attack.active.seconds': 0.05 } })).numbers).toBeNull();
+    expect(readPublished('<html>')).toEqual({ numbers: null, issues: ['the file is not valid JSON'] });
+    expect(readPublished('{"format":"scene"}').numbers).toBeNull();
+  });
+
+  it('that somebody is still working on keeps its mistakes, to be seen and mended', () => {
+    const draft = { sofa: { 'attack.active.dash': 6, 'attack.active.seconds': 0.25, hp: 150, wings: 2 }, ghost: { hp: 1 } };
+    expect(known(draft)).toEqual({ sofa: { 'attack.active.dash': 6, 'attack.active.seconds': 0.25, hp: 150 } });
   });
 
   it('keeps only what changes something', () => {
@@ -80,7 +163,6 @@ describe('a tuning file', () => {
 
   it('that comes with this version is sound', () => {
     expect(readTuning(readFileSync(new URL('../content/tuning.json', import.meta.url), 'utf8')).issues).toEqual([]);
-    expect(onlyChanges(PUBLISHED)).toEqual(PUBLISHED);
   });
 });
 

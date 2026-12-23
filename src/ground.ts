@@ -19,11 +19,16 @@ function solidsNear(world: World, body: Body, reach: number) {
   });
 }
 
+/** A surface whose underside is higher than this above the feet is a ceiling, however high somebody can step. */
+const CEILING = 0.1;
+const isCeiling = (solid: Solid, z: number) => solid.bottom > z + CEILING;
+
 /** The highest surface under (x, y) that the body can be on without rising more than one step. */
 export function supportAt(body: Body, x: number, y: number, solids: Solid[]) {
   let best: Solid | null = null;
   for (const s of solids) {
-    if (s.stand && s.top <= body.z + body.stepUp + TOLERANCE && (!best || s.top > best.top) && covers(s, x, y)) best = s;
+    if (!s.stand || isCeiling(s, body.z) || s.top > body.z + body.stepUp + TOLERANCE) continue;
+    if ((!best || s.top > best.top) && covers(s, x, y)) best = s;
   }
   return best;
 }
@@ -38,7 +43,7 @@ function risesInSteps(body: Body, x: number, y: number, top: number, solids: Sol
     let ground = -Infinity;
     for (const s of solids) {
       if (s.top <= ground || s.bottom >= z + body.height || !covers(s, px, py)) continue;
-      if (!s.stand && s.top > z + TOLERANCE) return false;
+      if ((!s.stand && s.top > z + TOLERANCE) || isCeiling(s, z)) return false;
       ground = s.top;
     }
     if (ground > z + body.stepUp + TOLERANCE) return false;
@@ -49,7 +54,7 @@ function risesInSteps(body: Body, x: number, y: number, top: number, solids: Sol
 
 function blocks(body: Body, solid: Solid, solids: Solid[]) {
   if (solid.bottom >= body.z + body.height - TOLERANCE) return false;
-  if (solid.top <= body.z + (solid.stand ? body.stepUp : 0) + TOLERANCE) return false;
+  if (solid.top <= body.z + (solid.stand ? body.stepUp : 0) + TOLERANCE && !isCeiling(solid, body.z)) return false;
   if (!solid.stand) return true;
   const p = nearestInside(solid, body.x, body.y);
   return !risesInSteps(body, p.x, p.y, solid.top, solids);
@@ -70,6 +75,12 @@ export function separate(body: Body, solids: Solid[]) {
     if (worst < 1e-4) return 0;
   }
   return worst;
+}
+
+/** Whether nothing overhead is in the way of the body at another height. */
+function fitsAt(body: Body, z: number, solids: Solid[]) {
+  const raised: Body = { ...body, z };
+  return separate(raised, solids) <= 0.01 && length(raised.x - body.x, raised.y - body.y) <= 0.01;
 }
 
 function startFall(world: World, body: Body, solids: Solid[], ground: Solid) {
@@ -111,7 +122,7 @@ export function moveBody(world: World, body: Body, dx: number, dy: number, climb
     body.x += dx / count;
     body.y += dy / count;
     const ground = separate(body, solids) > 0.01 ? null : supportAt(body, body.x, body.y, solids);
-    if (ground && ground.top > body.z + TOLERANCE && !climb) {
+    if (ground && ground.top > body.z + TOLERANCE && !(climb && fitsAt(body, ground.top, solids))) {
       body.x = x;
       body.y = y;
       break;
@@ -186,5 +197,12 @@ function face(world: World, body: Body, fx: number, fy: number) {
   const { x, y, ux, uy } = body;
   body.ux = fx;
   body.uy = fy;
-  if (separate(body, solidsNear(world, body, 0.5)) > 0.01) Object.assign(body, { x, y, ux, uy });
+  const solids = solidsNear(world, body, 0.5);
+  const stuck = separate(body, solids) > 0.01;
+  const moved = length(body.x - x, body.y - y);
+  if (!stuck && moved < TOLERANCE) return;
+  // Next to a wall a turn moves the body a little; never further than its corners stand out, and never off what it stands on.
+  const ground = supportAt(body, body.x, body.y, solids);
+  const fits = !stuck && moved <= outerRadius(body) - Math.min(body.hx, body.hy) && ground && Math.abs(ground.top - body.z) <= TOLERANCE;
+  if (!fits) Object.assign(body, { x, y, ux, uy });
 }

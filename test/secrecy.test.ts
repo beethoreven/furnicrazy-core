@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, viewOf, type Intent, type Slot } from '../src/index.ts';
-import { house, kinds, put, rules, run, worldOf } from './helpers.ts';
+import { classic } from '../content/index.ts';
+import { createMatch, makeActor, makeBody, viewOf, type Body, type Intent, type Slot } from '../src/index.ts';
+import { endlessRules, house, kinds, put, rules, run, worldOf } from './helpers.ts';
 
 const slots: Slot[] = ['hide', 'use'];
 
@@ -32,6 +33,35 @@ describe('a hidden player and a decoy', () => {
       return out;
     });
     expect(views[1]).toEqual(views[0]);
+  });
+
+  it('move alike when pushed, also with tuned numbers and after the player has fought and hidden again', () => {
+    const tuned = endlessRules(classic, { shared: { mass: 70, hideSeconds: 1, speed: 4 }, sofa: { hp: 300, stepUp: 0.4, mass: 90, turn: 900 } });
+    const paths = [true, false].map((isPlayer) => {
+      const w = worldOf();
+      const [sofa, fridge] = ['sofa', 'fridge'].map((id) => tuned.kinds[id]!);
+      const me = makeBody(sofa!, 1, 6, 5, 0, 'floor', [1, 0], isPlayer ? makeActor(sofa!) : null);
+      w.bodies = [me];
+      const act = (seconds: number, intent: Intent) => run(w, seconds, (_, tick) => [[me, tick === 0 ? intent : { ...intent, press: undefined }]], tuned);
+      if (isPlayer) {
+        act(1, { mx: 1, my: 0.3 });
+        act(2, { mx: 0, my: 0, press: 'attack' });
+        act(2, { mx: 0, my: 0, press: 'jump' });
+        act(2, { mx: 0, my: 0, press: 'hide' });
+        expect(me.actor!.hidden).toBe(true);
+      }
+      Object.assign(me, { x: 6, y: 5, ux: 1, uy: 0 });
+      const pusher: Body = makeBody(fridge!, 2, 3.5, 5.3, 0, 'floor', [1, 0], makeActor(fridge!));
+      w.bodies.push(pusher);
+      const path: number[][] = [];
+      for (let i = 0; i < 60; i++) {
+        run(w, 1 / 30, () => [[pusher, { mx: 1, my: 0 }]], tuned);
+        path.push([me.x, me.y, me.z, me.ux, me.uy]);
+      }
+      return path;
+    });
+    expect(paths[0]!.at(-1)![0]).toBeGreaterThan(6.5);
+    expect(paths[0]).toEqual(paths[1]);
   });
 
   it('are placed by the same draw: seats say nothing about order', () => {

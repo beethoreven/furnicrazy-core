@@ -33,7 +33,10 @@ export function slide(world: World, mover: Mover, by: number) {
   if (inTheWay) place(mover, panel, before);
 }
 
-function place(mover: Mover, panel: Solid, open: number) {
+/** What is left by adding up many small steps does not count: open is open, and shut is shut. */
+const HAIR = 1e-6;
+function place(mover: Mover, panel: Solid, to: number) {
+  const open = to < HAIR ? 0 : to > 1 - HAIR ? 1 : to;
   mover.open = open;
   panel.x = mover.homeX + mover.travelX * open;
   panel.y = mover.homeY + mover.travelY * open;

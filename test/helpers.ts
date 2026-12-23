@@ -1,4 +1,4 @@
-import { allFurniture, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
+import { allFurniture, classic, demoHouse, makeRules, objectRules, type Numbers } from '../content/index.ts';
 import {
   compileScene,
   createWorld,
@@ -18,8 +18,8 @@ import {
 /** Tests count on the numbers in the files, whatever has been published since. */
 export const rules = makeRules(classic, {});
 /** The rules of another mode, without its end. */
-export const endlessRules = (mode: Mode) => {
-  const r = makeRules(mode, {});
+export const endlessRules = (mode: Mode, numbers: Numbers = {}) => {
+  const r = makeRules(mode, numbers);
   for (const v of Object.values(r.victories)) r.victories[v.name] = { ...v, decide: () => null };
   return r;
 };

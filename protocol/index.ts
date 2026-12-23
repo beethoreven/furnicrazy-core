@@ -93,7 +93,8 @@ export interface Snapshot {
   debris: WireDebris[];
   movers: [id: string, open: number][];
 }
-export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
+/** `idle`: nobody had done anything for long, and others needed the room. */
+export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy' | 'idle';
 export type ServerMessage =
   | { t: 'welcome'; room: string; seat: string; you: number }
   | {

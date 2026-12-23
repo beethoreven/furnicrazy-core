@@ -89,7 +89,8 @@ export const selfStepUp = effect({
   name: 'self.stepUp',
   params: z.strictObject({ to: z.number().nonnegative().optional() }),
   run({ body, rules }, { to }) {
-    body.stepUp = to ?? rules.kinds[body.kind]!.stepUp;
+    // Never less than an ordinary step.
+    body.stepUp = Math.max(to ?? 0, rules.kinds[body.kind]!.stepUp);
   },
 });
 

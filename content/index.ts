@@ -2,7 +2,7 @@ import { builtInEffects, builtInVictories } from '../src/effects.ts';
 import type { ActionDef, Kind, Mode } from '../src/model.ts';
 import { builtInBrains, builtInReactions } from '../src/people.ts';
 import { defineRules, type Rules } from '../src/rules.ts';
-import type { COMMON } from './base.ts';
+import { BASE, type COMMON } from './base.ts';
 import { classic } from './modes.ts';
 import { PUBLISHED, tuned, type Numbers } from './tuning.ts';
 import type { Furniture, Person } from './types.ts';
@@ -66,8 +66,9 @@ function kindOf(f: Furniture, shared: Shared): Kind {
   return { id: f.id, ...f.size, ...body, hop: f.jump?.height ?? 0, slots, fall: { safe: safeFall, action: `${f.id}.dizzy` } };
 }
 
-function personKind(p: Person, shared: Shared): Kind {
-  const { safeFall, dizzySeconds: _, ...body } = shared;
+/** People have nothing to do with what is tuned for furniture. */
+function personKind(p: Person): Kind {
+  const { safeFall, dizzySeconds: _, ...body } = BASE;
   const { sight = body.sight } = p.person.brain.with as { sight?: number };
   return { id: p.id, ...p.size, ...body, sight, hop: 0, speed: p.speed, stepUp: 0, slots: {}, fall: { safe: safeFall, action: 'hide' }, npc: p.person };
 }
@@ -78,7 +79,7 @@ export function makeRules(mode: Mode = classic, numbers: Numbers = PUBLISHED): R
   const { shared, common, furniture, people } = content;
   return defineRules({
     actions: [hide(common), slideDoor(common), ...furniture.flatMap((f) => actionsOf(f, shared))],
-    kinds: [...furniture.map((f) => kindOf(f, shared)), ...people.map((p) => personKind(p, shared))],
+    kinds: [...furniture.map((f) => kindOf(f, shared)), ...people.map(personKind)],
     effects: builtInEffects,
     victories: builtInVictories,
     brains: builtInBrains,
