@@ -4,7 +4,7 @@
 
 ## 專案報告
 
-傢俱瘋是在瀏覽器玩的多人對戰遊戲：每個玩家是一件傢俱，混在一屋子一模一樣的假傢俱裡，動起來攻擊別人，再躲回去，最後留下的人獲勝。
+傢俱瘋是在瀏覽器玩的多人對戰遊戲：每個玩家是一件傢俱，混在一屋子一模一樣的假傢俱裡，動起來攻擊別人，再躲回去。打壞一個對手加 1 分，活到最後加 2 分，照分數排名。
 
 這個套件不碰畫面、網路和系統時間，所以同一份程式可以在伺服器、瀏覽器和測試裡執行。
 
@@ -18,7 +18,9 @@
 - **規則不認識任何一件傢俱。** 新增傢俱只加一個檔案，並列入 `content/characters.ts`。`ready` 是 `false` 的傢俱不會出現在對戰裡。
 - **房子用房間來描述。** `content/scenes/plan.ts` 的 `build` 從房間、通道和擺設算出牆、開口和可以擺傢俱的地方，畫錯的地方會一次列出來。新增房子只加一個檔案，並列入 `content/houses.ts`。照公開平面圖做的房子，出處和授權寫在同一個地方，會顯示在遊戲裡。
 - **躲著的玩家和假傢俱是同一種東西。** `viewOf` 算出一位玩家可以知道的全部資訊，兩者的欄位完全相同。`key` 只能留在伺服器，送出前要換成每位玩家各自的代號。
-- **數值可以不改程式就調整。** `content/tuning.ts` 從每件傢俱的檔案列出所有可以調的數值，附名稱、單位和上下限。`makeRules(玩法, 數值)` 把改過的數值疊上去。所有人用的正式數值在 `content/tuning.json`，只寫跟檔案不同的部分；遊戲伺服器會直接讀 GitHub 上最新的這一份，改了不用發新版。已經放進遊戲的傢俱，數值都在這裡改；新傢俱放進遊戲時，把最初的數值加進 `test/first_values.json`。
+- **每件傢俱都有同一組共通能力。** 走路、跳、躲藏、視野等預設值寫在 `content/base.ts`，只有一份。攻擊和特殊攻擊寫在每件傢俱自己的檔案裡。
+- **電腦玩家跟真人用一樣的按鍵。** `Computer` 每一格時間回答按了哪些鍵，只看 `viewOf` 給它的東西。
+- **數值可以不改程式就調整。** `content/tuning.ts` 列出所有可以調的數值，附名稱、單位和上下限。`makeRules(玩法, 數值)` 把改過的數值疊上去。所有人用的正式數值在 `content/tuning.json`，只寫跟檔案不同的部分；遊戲伺服器會直接讀 GitHub 上最新的這一份，改了不用發新版。已經放進遊戲的傢俱，數值都在這裡改；新傢俱放進遊戲時，把最初的數值加進 `test/first_values.json`。
 - **同樣的種子得到同樣的對戰。** 世界狀態是單純的資料，複製成 JSON 之後可以繼續執行。
 
 ## 架設 SOP
@@ -45,7 +47,7 @@ The rules and content of furnicrazy, shared by its server and its web client.
 
 ## Project Report
 
-furnicrazy is a multiplayer browser game. Every player is a piece of furniture among identical decoys, comes alive to attack, and hides again. The last one standing wins.
+furnicrazy is a multiplayer browser game. Every player is a piece of furniture among identical decoys, comes alive to attack, and hides again. Every opponent broken is a point, being whole at the end is two, and the most points win.
 
 This package touches no screen, network or clock, so the same code runs on the server, in the browser and in tests.
 
@@ -59,7 +61,9 @@ This package touches no screen, network or clock, so the same code runs on the s
 - **The rules know no particular furniture.** Adding a piece takes one file and one line in `content/characters.ts`. Furniture with `ready: false` never appears in a match.
 - **Houses are told by their rooms.** `build` in `content/scenes/plan.ts` works out walls, openings and the places where furniture may stand from rooms, ways and things, and lists every mistake at once. A new house takes one file and an entry in `content/houses.ts`. Where a house follows a published plan, its source and licence are written there too, and shown in the game.
 - **A hidden player and a decoy are the same kind of thing.** `viewOf` returns everything one player may know, with exactly the same fields for both. `key` stays on the server and must be replaced by an id of the viewer's own before sending.
-- **Numbers can be tuned without touching the program.** `content/tuning.ts` lists every number that may be changed, taken from each piece's own file, with name, unit and bounds. `makeRules(mode, numbers)` puts changed numbers on top. Those that everybody plays with are in `content/tuning.json`, which holds only what differs from the files; the game server reads the newest one from GitHub, so changing it needs no release. Finished furniture is tuned only there; when a new piece goes into the game, its first values are added to `test/first_values.json`.
+- **All furniture has the same abilities.** Walking, jumping, hiding, sight and so on have one set of usual values in `content/base.ts`. Attacks and special attacks are in each piece's own file.
+- **Computer players press the same keys as people.** `Computer` answers which keys are down in every tick, and looks at nothing but what `viewOf` gives it.
+- **Numbers can be tuned without touching the program.** `content/tuning.ts` lists every number that may be changed, with name, unit and bounds. `makeRules(mode, numbers)` puts changed numbers on top. Those that everybody plays with are in `content/tuning.json`, which holds only what differs from the files; the game server reads the newest one from GitHub, so changing it needs no release. Finished furniture is tuned only there; when a new piece goes into the game, its first values are added to `test/first_values.json`.
 - **The same seed gives the same match.** The world is plain data; a JSON copy continues identically.
 
 ## Setup Guide
