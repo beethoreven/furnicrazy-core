@@ -56,7 +56,7 @@ export const roomSettings: RoomSetting[] = [
     id: 'seconds',
     name: '每場時間',
     usual: String(classic.seconds ?? 0),
-    options: [classic.seconds ?? 0, 180, 300, 480, 720, 0].map((s) => ({
+    options: [60, 120, 180, 300, 480, 720, 0].map((s) => ({
       value: String(s),
       name: lengthInWords(s),
       about: s === 0 ? '打到只剩一件傢俱為止。' : '時間到就結算。',

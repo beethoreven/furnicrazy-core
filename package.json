@@ -1,6 +1,6 @@
 {
   "name": "furnicrazy-core",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Rules and content of furnicrazy: movement, pushing, hiding, attacks, line of sight, houses and furniture.",
   "private": true,
   "type": "module",

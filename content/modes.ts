@@ -7,7 +7,7 @@ export const classic: Mode = {
   players: [2, 8],
   decoys: 4.2,
   framed: 6,
-  seconds: 60,
+  seconds: 120,
   points: { broke: 1, survived: 2 },
   hurtReveals: true,
   ending: { use: 'last.standing' },
