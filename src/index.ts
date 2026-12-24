@@ -1,4 +1,5 @@
 export * from './actions.ts';
+export * from './computer.ts';
 export * from './effects.ts';
 export * from './ground.ts';
 export * from './match.ts';

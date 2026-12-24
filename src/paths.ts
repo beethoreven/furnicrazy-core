@@ -19,12 +19,13 @@ interface Net {
   notes: { search: number; seen: Uint32Array; done: Uint32Array; cost: Float64Array; before: Int32Array };
 }
 
-/** Worked out once per house. The key is the list of fixed things, which stays the same object for a whole match. */
-const nets = new WeakMap<World['solids'], Net>();
+/** Worked out once per house and clearance. The key is the list of fixed things, which stays the same object for a whole match. */
+const nets = new WeakMap<World['solids'], Map<number, Net>>();
 
-/** Where people can walk: floors and stairs. Doors do not count as closed, and furniture is walked around by nobody. */
-function netOf(world: World): Net {
-  const known = nets.get(world.solids);
+/** Where one can walk who needs `clearance` to each side: floors and stairs. Doors do not count as closed, and furniture is walked around by nobody. */
+function netOf(world: World, clearance: number): Net {
+  const all = nets.get(world.solids) ?? new Map<number, Net>();
+  const known = all.get(clearance);
   if (known) return known;
   const doors = new Set(world.movers.map((m) => m.id));
   const floors = world.solids.filter((s) => s.stand && s.top <= world.storeys[s.storey]! + 1e-6);
@@ -53,9 +54,9 @@ function netOf(world: World): Net {
       });
     }
     for (const s of walls) {
-      around(s, CLEARANCE, (cell, x, y) => {
+      around(s, clearance, (cell, x, y) => {
         // At the head of a stair one stands higher than the wall below it.
-        if (s.top > cells[cell]! && distanceTo(s, x, y) < CLEARANCE) cells[cell] = Number.NaN;
+        if (s.top > cells[cell]! && distanceTo(s, x, y) < clearance) cells[cell] = Number.NaN;
       });
     }
     return cells;
@@ -63,10 +64,11 @@ function netOf(world: World): Net {
   const places = columns * rows * ground.length;
   const [seen, done] = [new Uint32Array(places), new Uint32Array(places)];
   const net: Net = { columns, rows, ground, notes: { search: 0, seen, done, cost: new Float64Array(places), before: new Int32Array(places) } };
-  nets.set(world.solids, net);
+  nets.set(world.solids, all.set(clearance, net));
   return net;
 }
 
+type Point = { x: number; y: number; z: number };
 const WAYS = [
   [1, 0],
   [-1, 0],
@@ -99,9 +101,15 @@ function placeNear({ columns, rows, ground }: Net, storey: number, x: number, y:
   }
 }
 
+export interface Search {
+  /** Metres that are kept free to each side. */
+  clearance?: number;
+  /** How many places are looked at before giving up. */
+  most?: number;
+}
 /** The way from one point to another as x, y, z triples, or an empty list if there is none. */
-export function findPath(world: World, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): number[] {
-  const net = netOf(world);
+export function findPath(world: World, from: Point, to: Point, { clearance = CLEARANCE, most = Infinity }: Search = {}): number[] {
+  const net = netOf(world, clearance);
   const { columns, rows, ground } = net;
   const size = columns * rows;
   const start = placeNear(net, storeyOf(world.storeys, from.z), from.x, from.y);
@@ -121,10 +129,12 @@ export function findPath(world: World, from: { x: number; y: number; z: number }
   before[start] = -1;
   const open = new Heap();
   open.push(start, guess(columnOf(start), rowOf(start), heightOf(start)));
+  let looked = 0;
   while (open.size > 0) {
     const at = open.pop();
     if (at === goal) break;
     if (done[at] === search) continue;
+    if (looked++ >= most) return [];
     done[at] = search;
     const here = ground[Math.floor(at / size)]!;
     const [fromColumn, fromRow, fromCell] = [columnOf(at), rowOf(at), at % size];

@@ -36,6 +36,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('pick'), kind }),
   z.strictObject({ t: z.literal('ready'), on: z.boolean() }),
   z.strictObject({ t: z.literal('setting'), id: kind, value: z.string().max(32) }),
+  /** Puts a computer player into an empty slot, or takes one away. */
+  z.strictObject({ t: z.literal('slot'), at: z.number().int().nonnegative(), computer: z.boolean() }),
   z.strictObject({ t: z.literal('start') }),
   /** The host does not want to wait for a turn any longer. */
   z.strictObject({ t: z.literal('stay') }),
@@ -54,8 +56,12 @@ export const clientMessage = z.discriminatedUnion('t', [
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
+/** Somebody in one of the slots of a room; slots that are not mentioned are empty. */
 export interface LobbyPlayer {
   id: number;
+  slot: number;
+  /** Played by the server. */
+  computer: boolean;
   name: string;
   ready: boolean;
   host: boolean;
