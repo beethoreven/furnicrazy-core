@@ -2,5 +2,42 @@
   "format": "tuning",
   "formatVersion": 1,
   "name": "正式的數值",
-  "numbers": {}
+  "numbers": {
+    "vacuum": {
+      "skill.suck.pull": 0.9,
+      "skill.vacuuming.move": 60,
+      "skill.windup.seconds": 0.55
+    },
+    "sofa": {
+      "attack.active.dash": 2.5,
+      "skill.hit.length": 1.7,
+      "skill.active.move": 60,
+      "skill.windup.seconds": 0.45,
+      "skill.active.seconds": 0.3
+    },
+    "fridge": {
+      "skill.windup.seconds": 0.6
+    },
+    "pouf": {
+      "attack.active.dash": 2.1,
+      "skill.air.move": 160
+    },
+    "washer": {
+      "skill.throw.far": 3.5,
+      "skill.windup.seconds": 0.65
+    },
+    "robot_vacuum": {
+      "attack.hit.grow": 0.12,
+      "attack.ram.dash": 2.8,
+      "attack.windup.seconds": 0.4,
+      "attack.ram.seconds": 0.5
+    },
+    "baby": {
+      "every": 180
+    },
+    "dog": {
+      "bite": 0.6,
+      "every": 400
+    }
+  }
 }
