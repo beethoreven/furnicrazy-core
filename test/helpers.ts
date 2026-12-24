@@ -15,6 +15,9 @@ import {
   type Rules,
 } from '../src/index.ts';
 
+import { paperHouse } from './scenes/paper_house.ts';
+import { twoStoreys } from './scenes/two_storeys.ts';
+
 /** Tests count on the numbers in the files, whatever has been published since. */
 export const rules = makeRules(classic, {});
 /** The rules of another mode, without its end. */
@@ -25,6 +28,10 @@ export const endlessRules = (mode: Mode, numbers: Numbers = {}) => {
 };
 export const scene = (file: SceneFile) => compileScene(sceneSchema.parse(file), objectRules);
 export const house = scene(demoHouse);
+/** Rooms in a row behind sliding doors. */
+export const longHouse = scene(paperHouse);
+/** With an upstairs, and a hole over the stairs. */
+export const tallHouse = scene(twoStoreys);
 export const kinds = allFurniture.filter((f) => f.ready).map((f) => f.id);
 
 const storey = 'ground';

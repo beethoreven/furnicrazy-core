@@ -35,7 +35,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   }),
   z.strictObject({ t: z.literal('pick'), kind }),
   z.strictObject({ t: z.literal('ready'), on: z.boolean() }),
-  z.strictObject({ t: z.literal('setting'), id: kind, value: z.union([z.number(), z.string().max(32)]) }),
+  z.strictObject({ t: z.literal('setting'), id: kind, value: z.string().max(32) }),
   z.strictObject({ t: z.literal('start') }),
   z.strictObject({ t: z.literal('lobby') }),
   /** Leaves for good, not to be mistaken for a lost connection. */
@@ -103,7 +103,7 @@ export type ServerMessage =
       t: 'room';
       phase: 'lobby' | 'match' | 'results';
       players: LobbyPlayer[];
-      settings: Record<string, number | string>;
+      settings: Record<string, string>;
       pick: string;
       ownHouse: string | null;
       /** Name of the tuned numbers that the host brought. */

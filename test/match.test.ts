@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contact, createMatch, nextRandom, step, type Intent, type Slot, type World } from '../src/index.ts';
-import { allHouses } from '../content/index.ts';
-import { house, kinds, rules, scene } from './helpers.ts';
+import { house, kinds, longHouse, rules } from './helpers.ts';
 
 /** Presses keys at random, more or less like somebody who has never played. */
 function randomPlay(world: World, seats: number[]) {
@@ -65,10 +64,9 @@ describe('whole matches', () => {
   });
 
   it('leave room to walk between any two pieces', () => {
-    const roomy = scene(allHouses[1]!);
     for (let seed = 0; seed < 30; seed++) {
-      const { world } = createMatch(roomy, rules, ['pouf', 'sofa', 'fridge', 'vacuum'], kinds, seed);
-      expect(world.bodies.length).toBe(14);
+      const { world } = createMatch(longHouse, rules, ['pouf', 'sofa', 'fridge', 'vacuum'], kinds, seed);
+      expect(world.bodies.length).toBe(4 + Math.round(1.5 * rules.mode.decoys));
       for (const a of world.bodies) {
         const near = world.bodies.filter((b) => b.id > a.id && Math.abs(a.z - b.z) < 0.5 && contact({ ...a, r: 0.85 }, b));
         expect(near, `seed ${seed}`).toEqual([]);

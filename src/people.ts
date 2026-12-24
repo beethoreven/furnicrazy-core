@@ -118,8 +118,10 @@ export const catcher = brain({
     switch (npc.state) {
       case 'chase': {
         const near = sameStorey(world, body.z, target!.z) && distanceTo(target!, body.x, body.y) < p.reach;
-        if (!near) return walkTo(context, target!, p.repath);
-        // Caught: wherever it stands, there is no getting away from the blow.
+        const way = near ? 'there' : walkTo(context, target!, p.repath);
+        if (way === 'walks') return;
+        if (way === 'lost') return become(world, npc, 'puzzled', p.puzzled);
+        // Caught: wherever it stands, also in the middle of something large, there is no getting away from the blow.
         npc.wayX = target!.x - body.x;
         npc.wayY = target!.y - body.y;
         facing(body, npc.wayX, npc.wayY);
@@ -135,14 +137,14 @@ export const catcher = brain({
         return;
       case 'search': {
         const source = world.bodies.find((b) => b.id === npc.source);
-        if (source && length(source.x - body.x, source.y - body.y) > 1.2 && walkTo(context, source, p.repath)) return;
+        if (source && length(source.x - body.x, source.y - body.y) > 1.2 && walkTo(context, source, p.repath) === 'walks') return;
         return become(world, npc, 'puzzled', p.puzzled);
       }
       case 'puzzled':
         if (world.tick >= npc.until) become(world, npc, 'leave');
         return;
       case 'leave':
-        if (length(npc.homeX - body.x, npc.homeY - body.y) > 0.5 && walkTo(context, { x: npc.homeX, y: npc.homeY, z: npc.homeZ }, p.repath)) return;
+        if (length(npc.homeX - body.x, npc.homeY - body.y) > 0.5 && walkTo(context, { x: npc.homeX, y: npc.homeY, z: npc.homeZ }, p.repath) === 'walks') return;
         world.bodies = world.bodies.filter((b) => b !== body);
     }
   },
@@ -175,14 +177,17 @@ function facing(body: Body, x: number, y: number) {
   body.uy = y / l;
 }
 
-/** Walks along a path, sliding doors open on the way. False if there is no way. */
-function walkTo({ world, body, npc }: BrainContext, goal: { x: number; y: number; z: number }, repath: number) {
-  if (npc.path.length === 0 || world.tick - npc.pathTick >= toTicks(world, repath)) {
-    // The first place is where it stands already.
-    npc.path = findPath(world, body, goal).slice(3);
+/** Seconds between two looks for a way at the end of the last one. */
+const PAUSE = 0.2;
+/** Walks along a path, sliding doors open on the way, until it is as near as anybody can get, or there is no way. */
+function walkTo({ world, body, npc }: BrainContext, goal: { x: number; y: number; z: number }, repath: number): 'walks' | 'there' | 'lost' {
+  if (world.tick - npc.pathTick >= toTicks(world, npc.path.length === 0 ? PAUSE : repath)) {
+    const path = findPath(world, body, goal);
     npc.pathTick = world.tick;
+    // The first place is where it stands already.
+    npc.path = path.slice(3);
+    if (npc.path.length === 0) return path.length === 0 ? 'lost' : 'there';
   }
-  if (npc.path.length === 0) return false;
   let left = body.speed / world.hz;
   const { x, y } = body;
   while (left > 0 && npc.path.length > 0) {
@@ -203,7 +208,7 @@ function walkTo({ world, body, npc }: BrainContext, goal: { x: number; y: number
   body.travelX = body.x - x;
   body.travelY = body.y - y;
   openDoors(world, body);
-  return true;
+  return 'walks';
 }
 
 /** Doors fly open in front of somebody in a hurry, whatever stands behind them. */

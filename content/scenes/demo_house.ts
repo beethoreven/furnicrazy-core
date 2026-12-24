@@ -5,7 +5,7 @@ export const demoHouse: SceneFile = {
   format: 'scene',
   formatVersion: 1,
   id: 'demo_house',
-  name: '示範小屋',
+  name: '練習小屋',
   author: 'furnicrazy',
   size: [1200, 900],
   storeys: [{ id: storey, floor: 0 }],

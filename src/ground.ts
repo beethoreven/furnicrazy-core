@@ -1,6 +1,6 @@
 import { length, rotate } from './math.ts';
 import type { Body, Solid, World } from './model.ts';
-import { contact, covers, nearestInside, outerRadius } from './shapes.ts';
+import { contact, covers, isAround, nearestInside, outerRadius } from './shapes.ts';
 
 const TOLERANCE = 1e-3;
 /** Longest move before collisions are checked again. */
@@ -11,12 +11,7 @@ export const TOP_SPEED = 10;
 
 function solidsNear(world: World, body: Body, reach: number) {
   const radius = outerRadius(body) + reach;
-  return world.solids.filter((s) => {
-    const dx = s.x - body.x;
-    const dy = s.y - body.y;
-    const limit = radius + outerRadius(s);
-    return s.blocksMove && dx * dx + dy * dy < limit * limit;
-  });
+  return world.solids.filter((s) => s.blocksMove && isAround(s, body.x, body.y, radius));
 }
 
 /** A surface whose underside is higher than this above the feet is a ceiling, however high somebody can step. */
@@ -83,13 +78,15 @@ function fitsAt(body: Body, z: number, solids: Solid[]) {
   return separate(raised, solids) <= 0.01 && length(raised.x - body.x, raised.y - body.y) <= 0.01;
 }
 
-function startFall(world: World, body: Body, solids: Solid[], ground: Solid) {
+function startFall(world: World, body: Body, ground: Solid) {
   const landing: Body = { ...body, z: ground.top, support: ground.id };
+  const furthest = 2 * outerRadius(body);
+  const solids = solidsNear(world, body, furthest);
   let stuck = 1;
   for (let i = 0; i < 4 && stuck > 0; i++) stuck = separate(landing, solids);
   const under = supportAt(landing, landing.x, landing.y, solids);
   const shifted = length(landing.x - body.x, landing.y - body.y);
-  if (stuck > 0 || !under || Math.abs(under.top - ground.top) > TOLERANCE || shifted > 2 * outerRadius(body)) return false;
+  if (stuck > 0 || !under || Math.abs(under.top - ground.top) > TOLERANCE || shifted > furthest) return false;
   body.fall = {
     fromX: body.x,
     fromY: body.y,
@@ -130,7 +127,7 @@ export function moveBody(world: World, body: Body, dx: number, dy: number, climb
     if (ground && body.z - ground.top <= body.stepUp + TOLERANCE) {
       body.z = ground.top;
       body.support = ground.id;
-    } else if (!ground || !startFall(world, body, solids, ground)) {
+    } else if (!ground || !startFall(world, body, ground)) {
       body.x = x;
       body.y = y;
       break;

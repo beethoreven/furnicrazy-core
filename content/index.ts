@@ -11,6 +11,7 @@ export * from './base.ts';
 export * from './characters.ts';
 export { problemsWith } from './check_house.ts';
 export * from './houses.ts';
+export * from './materials.ts';
 export * from './modes.ts';
 export * from './settings.ts';
 export * from './shared_looks.ts';

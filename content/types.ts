@@ -85,4 +85,6 @@ export interface FixedObject {
   rules: SceneObject;
   colours: [top: string, side: string];
   patches?: Patch[];
+  /** Drawn instead of a plain block. No larger than what others bump into; its front is the front of the object. */
+  model?: Model;
 }

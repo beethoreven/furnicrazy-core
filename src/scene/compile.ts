@@ -36,6 +36,8 @@ export interface Scene {
   storeys: number[];
   /** Solid id -> look. */
   looks: Record<string, string>;
+  /** Object id -> degrees it is turned: with 0 its front is to the south, with 90 to the west. */
+  turns: Record<string, number>;
 }
 
 /** The highest step a stair may have, metres. Furniture that steps lower than this cannot use every stair. */
@@ -44,6 +46,8 @@ const CLEARANCE_AT_STAIRS = 1.1;
 const CLEARANCE_AT_DOORS = 0.7;
 /** How thick the floor of an upper storey is, metres. */
 const FLOOR_THICKNESS = 0.2;
+/** Things up to this height hide nothing, as all furniture is higher. Centimetres. */
+const LOW = 30;
 /** Least distance from one floor to the next, centimetres; the tallest furniture still fits under the ceiling. */
 const LEAST_STOREY = 240;
 
@@ -111,6 +115,7 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
     entrances: [],
     storeys,
     looks: {},
+    turns: {},
   };
   const add = (solid: Solid, look: string) => {
     scene.solids.push(solid);
@@ -216,7 +221,8 @@ function addObject(
   const area: Rect = [(x - w / 2) / 100, (y - d / 2) / 100, (x + w / 2) / 100, (y + d / 2) / 100];
   if (!within(area, [house[0] - 0.2, house[1] - 0.2, house[2] + 0.2, house[3] + 0.2])) issues.push(`objects.${placed.id}: reaches outside the house`);
   const top = base + def.top / 100;
-  add(block(placed.id, area, base, top, { stand: def.stand, blocksMove: def.blocksMove, storey }), def.look);
+  add(block(placed.id, area, base, top, { stand: def.stand, blocksMove: def.blocksMove, blocksSight: def.top > LOW, storey }), def.look);
+  scene.turns[placed.id] = placed.turn;
   if (def.stand) scene.surfaces.push({ id: `${placed.id}.top`, area, top, look: def.look, tags: [] });
   if (!def.slides) return;
 

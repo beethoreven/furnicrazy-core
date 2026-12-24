@@ -29,4 +29,5 @@ export function facingToStep(ux: number, uy: number) {
   const step = Math.round((Math.atan2(uy, ux) / (2 * Math.PI)) * FACING_STEPS);
   return (step + FACING_STEPS) % FACING_STEPS;
 }
-export const stepToFacing = (step: number) => rotate(1, 0, (step / FACING_STEPS) * 2 * Math.PI);
+const FACINGS = Array.from({ length: FACING_STEPS }, (_, step) => rotate(1, 0, (step / FACING_STEPS) * 2 * Math.PI));
+export const stepToFacing = (step: number): [number, number] => [...FACINGS[step]!];

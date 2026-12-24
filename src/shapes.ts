@@ -22,6 +22,11 @@ export interface Contact {
 
 export const outerRadius = (shape: Footprint) => length(shape.hx, shape.hy) + shape.r;
 
+/** Whether the upright box around a shape comes closer than `reach` to (x, y). Cheap, and never misses what is that close. */
+export const isAround = (shape: Placed, x: number, y: number, reach: number) =>
+  Math.abs(shape.x - x) < shape.hx * Math.abs(shape.ux) + shape.hy * Math.abs(shape.uy) + shape.r + reach &&
+  Math.abs(shape.y - y) < shape.hx * Math.abs(shape.uy) + shape.hy * Math.abs(shape.ux) + shape.r + reach;
+
 /** The point of the unrounded box that is nearest to (x, y). */
 export function nearestInside(shape: Placed, x: number, y: number) {
   const dx = x - shape.x;
@@ -49,12 +54,11 @@ export function contact(a: Placed, b: Placed): Contact | null {
   let gap = -Infinity;
   let nx = 1;
   let ny = 0;
-  for (const [ax, ay] of [
-    [a.ux, a.uy],
-    [-a.uy, a.ux],
-    [b.ux, b.uy],
-    [-b.uy, b.ux],
-  ] as const) {
+  // The two directions of the first box, then those of the second.
+  for (let i = 0; i < 4; i++) {
+    const { ux, uy } = i < 2 ? a : b;
+    const ax = i % 2 === 0 ? ux : -uy;
+    const ay = i % 2 === 0 ? uy : ux;
     const reachA = a.hx * Math.abs(a.ux * ax + a.uy * ay) + a.hy * Math.abs(-a.uy * ax + a.ux * ay);
     const reachB = b.hx * Math.abs(b.ux * ax + b.uy * ay) + b.hy * Math.abs(-b.uy * ax + b.ux * ay);
     const offset = dx * ax + dy * ay;

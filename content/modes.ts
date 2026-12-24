@@ -11,7 +11,7 @@ export interface ModeFile {
 export const classic: Mode = {
   id: 'classic',
   players: [2, 8],
-  decoys: 10,
+  decoys: 4.2,
   framed: 6,
   seconds: null,
   hurtReveals: true,
@@ -24,7 +24,7 @@ export const classic: Mode = {
 const babies: Mode = {
   ...classic,
   id: 'babies',
-  people: [{ kind: 'baby', count: 3 }],
+  people: [{ kind: 'baby', count: 3, every: 130 }],
   triggers: [{ on: 'touch', npc: 'baby', do: [{ use: 'summon', with: { kind: 'adult', seconds: 2, entrance: 'adult', escape: 3 } }] }],
 };
 

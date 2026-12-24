@@ -15,6 +15,8 @@ interface Net {
   rows: number;
   /** Height of the ground per storey and cell; NaN where nobody can stand. */
   ground: Float32Array[];
+  /** What a search notes down for every place. Kept, as a new one for every search would be most of its work. */
+  notes: { search: number; seen: Uint32Array; done: Uint32Array; cost: Float64Array; before: Int32Array };
 }
 
 /** Worked out once per house. The key is the list of fixed things, which stays the same object for a whole match. */
@@ -52,12 +54,15 @@ function netOf(world: World): Net {
     }
     for (const s of walls) {
       around(s, CLEARANCE, (cell, x, y) => {
-        if (distanceTo(s, x, y) < CLEARANCE) cells[cell] = Number.NaN;
+        // At the head of a stair one stands higher than the wall below it.
+        if (s.top > cells[cell]! && distanceTo(s, x, y) < CLEARANCE) cells[cell] = Number.NaN;
       });
     }
     return cells;
   });
-  const net = { columns, rows, ground };
+  const places = columns * rows * ground.length;
+  const [seen, done] = [new Uint32Array(places), new Uint32Array(places)];
+  const net: Net = { columns, rows, ground, notes: { search: 0, seen, done, cost: new Float64Array(places), before: new Int32Array(places) } };
   nets.set(world.solids, net);
   return net;
 }
@@ -74,19 +79,24 @@ const WAYS = [
 ] as const;
 
 /** The standable place nearest to a point on its storey, or -1. */
-function placeNear(net: Net, storey: number, x: number, y: number) {
-  const { columns, rows, ground } = net;
-  let best = -1;
-  let nearest = Infinity;
-  for (let i = 0; i < columns * rows; i++) {
-    if (Number.isNaN(ground[storey]![i]!)) continue;
-    const d = length((i % columns) * CELL + CELL / 2 - x, Math.floor(i / columns) * CELL + CELL / 2 - y);
-    if (d < nearest) {
-      nearest = d;
-      best = storey * columns * rows + i;
+function placeNear({ columns, rows, ground }: Net, storey: number, x: number, y: number) {
+  const [column, row] = [Math.floor(x / CELL), Math.floor(y / CELL)];
+  // Nothing outside a square is nearer than what was found inside, so the whole house is hardly ever looked through.
+  for (let reach = 4; ; reach *= 4) {
+    let best = -1;
+    let nearest = Infinity;
+    for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r++) {
+      for (let c = Math.max(0, column - reach); c <= Math.min(columns - 1, column + reach); c++) {
+        if (Number.isNaN(ground[storey]![r * columns + c]!)) continue;
+        const d = length((c + 0.5) * CELL - x, (r + 0.5) * CELL - y);
+        if (d < nearest) {
+          nearest = d;
+          best = (storey * rows + r) * columns + c;
+        }
+      }
     }
+    if (nearest <= reach * CELL || reach > columns + rows) return best;
   }
-  return best;
 }
 
 /** The way from one point to another as x, y, z triples, or an empty list if there is none. */
@@ -101,42 +111,54 @@ export function findPath(world: World, from: { x: number; y: number; z: number }
   const heightOf = (n: number) => ground[Math.floor(n / size)]![n % size]!;
   const columnOf = (n: number) => (n % size) % columns;
   const rowOf = (n: number) => Math.floor((n % size) / columns);
-  const guess = (n: number) => length(columnOf(n) - columnOf(goal), rowOf(n) - rowOf(goal)) + Math.abs(heightOf(n) - heightOf(goal)) * 2;
-  const cost = new Map([[start, 0]]);
-  const before = new Map<number, number>();
+  const [goalColumn, goalRow, goalHeight] = [columnOf(goal), rowOf(goal), heightOf(goal)];
+  const guess = (column: number, row: number, z: number) => length(column - goalColumn, row - goalRow) + Math.abs(z - goalHeight) * 2;
+  const { notes } = net;
+  const { seen, done, cost, before } = notes;
+  const search = ++notes.search;
+  seen[start] = search;
+  cost[start] = 0;
+  before[start] = -1;
   const open = new Heap();
-  open.push(start, guess(start));
-  const done = new Set<number>();
+  open.push(start, guess(columnOf(start), rowOf(start), heightOf(start)));
   while (open.size > 0) {
     const at = open.pop();
     if (at === goal) break;
-    if (done.has(at)) continue;
-    done.add(at);
+    if (done[at] === search) continue;
+    done[at] = search;
+    const here = ground[Math.floor(at / size)]!;
+    const [fromColumn, fromRow, fromCell] = [columnOf(at), rowOf(at), at % size];
     for (const [dx, dy] of WAYS) {
-      const column = columnOf(at) + dx;
-      const row = rowOf(at) + dy;
+      const column = fromColumn + dx;
+      const row = fromRow + dy;
       if (column < 0 || row < 0 || column >= columns || row >= rows) continue;
       const cell = row * columns + column;
+      // The two places beside a slanting step: no cutting of corners.
+      const beside = fromCell + dx;
+      const below = fromCell + dy * columns;
       for (let storey = 0; storey < ground.length; storey++) {
-        const z = ground[storey]![cell]!;
-        if (Number.isNaN(z) || Math.abs(z - heightOf(at)) > RISE) continue;
-        // No cutting of corners.
-        const free = (c: number, r: number) =>
-          !Number.isNaN(ground[Math.floor(at / size)]![r * columns + c]!) || !Number.isNaN(ground[storey]![r * columns + c]!);
-        if (dx !== 0 && dy !== 0 && !(free(column, rowOf(at)) && free(columnOf(at), row))) continue;
+        const there = ground[storey]!;
+        const z = there[cell]!;
+        // Nowhere to stand is no number, and nothing compares with that.
+        if (!(Math.abs(z - here[fromCell]!) <= RISE)) continue;
+        if (dx !== 0 && dy !== 0) {
+          if (Number.isNaN(here[beside]!) && Number.isNaN(there[beside]!)) continue;
+          if (Number.isNaN(here[below]!) && Number.isNaN(there[below]!)) continue;
+        }
         const next = storey * size + cell;
-        const total = cost.get(at)! + length(dx, dy);
-        if (total >= (cost.get(next) ?? Infinity)) continue;
-        cost.set(next, total);
-        before.set(next, at);
-        open.push(next, total + guess(next));
+        const total = cost[at]! + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1);
+        if (seen[next] === search && total >= cost[next]!) continue;
+        seen[next] = search;
+        cost[next] = total;
+        before[next] = at;
+        open.push(next, total + guess(column, row, z));
       }
     }
   }
-  if (start !== goal && !before.has(goal)) return [];
+  if (seen[goal] !== search) return [];
   const path: number[] = [];
-  for (let n: number | undefined = goal; n !== undefined; n = before.get(n)) path.unshift((columnOf(n) + 0.5) * CELL, (rowOf(n) + 0.5) * CELL, heightOf(n));
-  return path;
+  for (let n = goal; n >= 0; n = before[n]!) path.push(heightOf(n), (rowOf(n) + 0.5) * CELL, (columnOf(n) + 0.5) * CELL);
+  return path.reverse();
 }
 
 /** Hands out the entry with the least weight first. */

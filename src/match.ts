@@ -101,7 +101,7 @@ export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKi
     ...picks.map((kind, seat) => ({ kind, seat, needed: true })),
     ...[...new Set(picks)].map((kind) => ({ kind, seat: null, needed: true })),
   ];
-  for (let total = Math.max(picks.length + rules.mode.decoys, needed.length); total >= needed.length; total--) {
+  for (let total = Math.max(picks.length + Math.round((rules.mode.decoys * floorOf(scene)) / 100), needed.length); total >= needed.length; total--) {
     const list = [...needed];
     while (list.length < total) list.push({ kind: decoyKinds[Math.floor(nextRandom(random) * decoyKinds.length)]!, seat: null, needed: false });
     shuffle(list, random);
@@ -142,8 +142,8 @@ function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState
   if (zones.length === 0) return;
   const scene = { ...whole, zones };
   const used = new Map<string, number>();
-  for (const { kind: id, count } of rules.mode.people) {
-    for (let i = 0; i < count; i++) {
+  for (const { kind: id, count, every } of rules.mode.people) {
+    for (let i = 0; i < Math.max(count, Math.round(floorOf(whole) / every)); i++) {
       const body = findPlace(world, scene, rules.kinds[id]!, nextBodyId(world), used, random, TIGHT);
       if (!body) continue;
       body.npc = makeNpc(world, body);
@@ -151,6 +151,10 @@ function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState
     }
   }
 }
+
+/** Square metres of all floors. */
+export const floorOf = (scene: Scene) =>
+  scene.surfaces.filter((s) => scene.storeys.includes(s.top)).reduce((sum, { area: [x0, y0, x1, y1] }) => sum + (x1 - x0) * (y1 - y0), 0);
 
 function shuffle<T>(list: T[], random: RandomState) {
   for (let i = list.length - 1; i > 0; i--) {
@@ -160,8 +164,12 @@ function shuffle<T>(list: T[], random: RandomState) {
 }
 
 function findPlace(world: World, scene: Scene, kind: Kind, id: number, used: Map<string, number>, random: RandomState, space: number): Body | null {
+  const sizeOf = ({ area: [x0, y0, x1, y1] }: Zone) => (x1 - x0) * (y1 - y0);
+  const whole = scene.zones.reduce((sum, z) => sum + sizeOf(z), 0);
   for (let attempt = 0; attempt < 1000; attempt++) {
-    const zone = scene.zones[Math.floor(nextRandom(random) * scene.zones.length)]!;
+    // Every square metre is as likely as any other.
+    let left = nextRandom(random) * whole;
+    const zone = scene.zones.find((z) => (left -= sizeOf(z)) < 0) ?? scene.zones[0]!;
     const x = toCentimetre(zone.area[0] + nextRandom(random) * (zone.area[2] - zone.area[0]));
     const y = toCentimetre(zone.area[1] + nextRandom(random) * (zone.area[3] - zone.area[1]));
     const facing = rotate(1, 0, (Math.floor(nextRandom(random) * 256) / 256) * 2 * Math.PI);

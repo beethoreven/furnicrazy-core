@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allowedValue, usualSettings } from '../content/index.ts';
+import { allowedValue, ANY, usualSettings } from '../content/index.ts';
 import { clientMessage, CORE_VERSION } from '../protocol/index.ts';
 
 describe('protocol', () => {
@@ -23,19 +23,15 @@ describe('protocol', () => {
   });
 
   it('keeps room settings within their range', () => {
-    expect(usualSettings()).toEqual({ mode: 'classic', house: 'demo_house', decoys: 10, minutes: '0', numbers: 'published' });
-    expect([allowedValue('mode', 'babies'), allowedValue('mode', 'nope'), allowedValue('mode', 3), allowedValue('decoys', '30')]).toEqual([
-      'babies',
-      null,
-      null,
-      null,
-    ]);
-    expect([
-      allowedValue('decoys', 999),
-      allowedValue('decoys', -5),
-      allowedValue('decoys', 11.7),
-      allowedValue('nope', 1),
-      allowedValue('decoys', NaN),
-    ]).toEqual([20, 4, 12, null, null]);
+    expect(usualSettings()).toEqual({ mode: 'classic', house: ANY, decoys: 'usual', minutes: '0', numbers: 'published' });
+    expect(allowedValue('mode', 'babies')).toBe('babies');
+    for (const [id, value] of [
+      ['mode', 'nope'],
+      ['mode', 3],
+      ['decoys', '30'],
+      ['house', 'demo_house'],
+      ['nope', 'usual'],
+    ] as const)
+      expect(allowedValue(id, value), `${id} ${value}`).toBeNull();
   });
 });

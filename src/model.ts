@@ -241,7 +241,7 @@ export interface Trigger {
 export interface Mode {
   id: string;
   players: [min: number, max: number];
-  /** Unless there is no room for as many. */
+  /** For every 100 square metres of floor, unless there is no room for as many. */
   decoys: number;
   /** How far around one's own furniture the picture reaches, in metres. The same for all, whatever they can see. */
   framed: number;
@@ -249,6 +249,7 @@ export interface Mode {
   seconds: number | null;
   hurtReveals: boolean;
   victory: Ref;
-  people: { kind: string; count: number }[];
+  /** `count` in a small house, and in a large one as many as there are times `every` square metres of floor. */
+  people: { kind: string; count: number; every: number }[];
   triggers: Trigger[];
 }

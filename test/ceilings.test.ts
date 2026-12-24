@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { allHouses, classic, houseById, makeRules, type Numbers } from '../content/index.ts';
+import { allHouses, classic, makeRules, type Numbers } from '../content/index.ts';
 import { createWorld, makeActor, makeBody, step, storeyOf, type Body, type Intent } from '../src/index.ts';
-import { kinds, scene } from './helpers.ts';
+import { kinds, scene, tallHouse } from './helpers.ts';
 
 const alone = (numbers: Numbers) => {
   const rules = makeRules(classic, numbers);
@@ -55,7 +55,7 @@ describe('however high furniture can step', () => {
   });
 
   it('it gets upstairs only by the stairs, not through the ceiling', () => {
-    const house = scene(houseById('two_storeys'));
+    const house = tallHouse;
     const counter = house.surfaces.find((s) => s.id.startsWith('counter') && s.top < 1)!;
     const start = { x: (counter.area[0] + counter.area[2]) / 2, y: (counter.area[1] + counter.area[3]) / 2, z: counter.top, on: counter.id };
     for (const kind of ['pouf', 'vacuum']) {
@@ -69,7 +69,7 @@ describe('however high furniture can step', () => {
   });
 
   it('it never ends up with its head in the floor above', () => {
-    const house = scene(houseById('two_storeys'));
+    const house = tallHouse;
     const slabs = house.solids.filter((s) => s.stand && s.bottom > 1);
     const steps = house.solids.filter((s) => s.id.startsWith('steps_1'));
     const start = zoneStart(house, 0);

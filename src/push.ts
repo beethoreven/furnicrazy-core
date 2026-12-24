@@ -26,14 +26,18 @@ const sameLevel = (a: Body, b: Body) => a.z < b.z + b.height && b.z < a.z + a.he
  */
 export function pushBodies(world: World, state: PushState) {
   const { bodies } = world;
-  for (let round = 0; round < 3; round++) {
+  const radii = bodies.map(outerRadius);
+  let isDone = false;
+  for (let round = 0; round < 3 && !isDone; round++) {
+    isDone = true;
     for (let i = 0; i < bodies.length; i++) {
+      const a = bodies[i]!;
       for (let j = i + 1; j < bodies.length; j++) {
-        const a = bodies[i]!;
         const b = bodies[j]!;
-        if (a.fall || b.fall || !sameLevel(a, b) || state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost') continue;
-        const reach = outerRadius(a) + outerRadius(b);
-        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < reach * reach) pushPair(world, a, b, state);
+        const reach = radii[i]! + radii[j]!;
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= reach * reach || a.fall || b.fall || !sameLevel(a, b)) continue;
+        if (state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost') continue;
+        if (pushPair(world, a, b, state)) isDone = false;
       }
     }
   }
@@ -52,16 +56,17 @@ function leverage(body: Body, px: number, py: number, wx: number, wy: number, st
 /** Half of the body's extent along a direction. */
 const extent = (b: Body, x: number, y: number) => b.hx * Math.abs(b.ux * x + b.uy * y) + b.hy * Math.abs(-b.uy * x + b.ux * y) + b.r;
 
-function pushPair(world: World, a: Body, b: Body, state: PushState) {
+/** Returns whether the two were in each other's way. */
+function pushPair(world: World, a: Body, b: Body, state: PushState): boolean {
   const hit = contact(a, b);
-  if (!hit || hit.depth < 1e-6) return;
+  if (!hit || hit.depth < 1e-6) return false;
   const { nx, ny, depth } = hit;
   // Somebody small is moved aside and moves nothing itself.
   const small = state.contactOf(a) ? a : state.contactOf(b) ? b : null;
   if (small) {
     const way = small === a ? depth : -depth;
     moveBody(world, small, nx * way, ny * way, false);
-    return;
+    return true;
   }
   const relX = a.travelX - b.travelX;
   const relY = a.travelY - b.travelY;
@@ -81,7 +86,7 @@ function pushPair(world: World, a: Body, b: Body, state: PushState) {
     const [px, py] = meetingPoint(a, b);
     const forA = leverage(a, px, py, wayX, wayY, state);
     const forB = leverage(b, px, py, wayX, wayY, state);
-    if (forA.ease + forB.ease === 0) return;
+    if (forA.ease + forB.ease === 0) return true;
     const need = depth / cosine;
     const partB = (need * forB.ease) / (forA.ease + forB.ease);
     const partA = partB - need;
@@ -101,8 +106,9 @@ function pushPair(world: World, a: Body, b: Body, state: PushState) {
 
   // Something behind the pushed body holds it: whoever was travelling gives way.
   const left = contact(a, b);
-  if (!left || left.depth < 1e-6) return;
+  if (!left || left.depth < 1e-6) return true;
   const giver = Math.abs(a.travelX) + Math.abs(a.travelY) >= Math.abs(b.travelX) + Math.abs(b.travelY) ? a : b;
   const sign = giver === a ? 1 : -1;
   moveBody(world, giver, left.nx * left.depth * sign, left.ny * left.depth * sign, false);
+  return true;
 }

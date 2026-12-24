@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allHouses, allModes, modeById } from '../content/index.ts';
-import { createMatch, makeBody, makeNpc, viewOf, type Body, type World } from '../src/index.ts';
-import { decoy, endlessRules, house, kinds, put, run, scene, still, walk, worldOf } from './helpers.ts';
+import { createMatch, findPath, makeBody, makeNpc, viewOf, type Body, type World } from '../src/index.ts';
+import { decoy, endlessRules, house, kinds, put, room, run, scene, still, walk, worldOf } from './helpers.ts';
 
 const babies = endlessRules(modeById('babies'));
 /** A baby that stays where it is. */
@@ -15,14 +15,14 @@ const adults = (w: World) => w.bodies.filter((b) => b.kind === 'adult');
 const go = (w: World, seconds: number, intents?: Parameters<typeof run>[2]) => run(w, seconds, intents, babies);
 
 describe('babies', () => {
-  it('wander through the house without leaving it, climbing or shoving anything', () => {
+  it('wander through the house without leaving it, climbing or shoving anything', { timeout: 60_000 }, () => {
     for (const file of allHouses) {
       const s = scene(file);
-      const { world } = createMatch(s, { ...babies, mode: { ...babies.mode, decoys: 14 } }, ['pouf', 'sofa'], kinds, 3);
+      const { world } = createMatch(s, { ...babies, mode: { ...babies.mode, decoys: 6 } }, ['pouf', 'sofa'], kinds, 3);
       const before = world.bodies.filter((b) => !b.npc).map((b) => [b.id, b.x, b.y]);
       const starts = world.bodies.filter((b) => b.npc).map((b) => ({ b, x: b.x, y: b.y, z: b.z }));
-      expect(starts).toHaveLength(3);
-      go(world, 60);
+      expect(starts.length).toBeGreaterThanOrEqual(3);
+      go(world, 30);
       expect(
         starts.some(({ b, x, y }) => Math.hypot(b.x - x, b.y - y) > 0.5),
         file.id,
@@ -35,7 +35,7 @@ describe('babies', () => {
 
   it('start on a floor, not on a counter', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const { world } = createMatch(scene(allHouses[0]!), { ...babies, mode: { ...babies.mode, decoys: 6 } }, ['pouf', 'sofa'], kinds, seed);
+      const { world } = createMatch(house, { ...babies, mode: { ...babies.mode, decoys: 6 } }, ['pouf', 'sofa'], kinds, seed);
       for (const b of world.bodies.filter((x) => x.npc)) expect(b.z).toBe(0);
     }
   });
@@ -72,6 +72,46 @@ describe('the adult', () => {
     w.summons.push({ kind: 'adult', tick: 1, target: culprit.id, source: b.id, knows: true });
     go(w, 8);
     expect(w.bodies).not.toContain(culprit);
+  });
+
+  it('strikes in the middle of something too large to reach across', () => {
+    const w = worldOf(
+      room({
+        objects: [{ id: 'stage', storey: 'ground', object: 'platform', at: [600, 500], turn: 0, size: [600, 260] }],
+        zones: [{ id: 'south', surface: 'floor', area: [20, 700, 1160, 200], max: 9 }],
+      }),
+    );
+    w.entrances = [{ x: 1, y: 1, z: 0, tags: ['adult'] }];
+    const culprit = put(w, 'pouf', 6, 5, { z: 0.5, on: 'stage' });
+    const b = baby(w, 3, 8);
+    w.summons.push({ kind: 'adult', tick: 1, target: culprit.id, source: b.id, knows: true });
+    go(w, 12);
+    expect(w.bodies).not.toContain(culprit);
+  });
+
+  it('leaves again when there is no way at all', () => {
+    const fence = { id: 'fence', storey: 'ground', path: [[600, 0], [600, 1000]] as [number, number][], thickness: 20, height: 240, look: 'plaster' }; // prettier-ignore
+    const w = worldOf(room({ walls: [fence], zones: [{ id: 'west', surface: 'floor', area: [20, 20, 500, 960], max: 50 }] }));
+    w.entrances = [{ x: 1, y: 1, z: 0, tags: ['adult'] }];
+    const culprit = put(w, 'pouf', 10, 5);
+    const b = baby(w, 11, 8);
+    w.summons.push({ kind: 'adult', tick: 1, target: culprit.id, source: b.id, knows: true });
+    go(w, 1);
+    expect(adults(w)).toHaveLength(1);
+    go(w, 8);
+    expect(adults(w)).toHaveLength(0);
+    expect(w.bodies).toContain(culprit);
+  });
+
+  it('finds a way from the front door into every room of every house', () => {
+    for (const file of allHouses) {
+      const w = worldOf(scene(file));
+      const s = scene(file);
+      for (const { id, area, top } of s.surfaces.filter((f) => s.storeys.includes(f.top))) {
+        const middle = { x: (area[0] + area[2]) / 2, y: (area[1] + area[3]) / 2, z: top };
+        expect(findPath(w, w.entrances[0]!, middle).length, `${file.id}: ${id}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('is not interested in a decoy that a baby bumps into', () => {

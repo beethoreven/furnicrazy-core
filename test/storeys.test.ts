@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { twoStoreys } from '../content/scenes/two_storeys.ts';
 import { createMatch, findPath, viewOf } from '../src/index.ts';
-import { decoy, kinds, put, rules, run, scene, walk, worldOf } from './helpers.ts';
+import { decoy, kinds, put, rules, run, tallHouse, walk, worldOf } from './helpers.ts';
 
-const house = scene(twoStoreys);
+const house = tallHouse;
 const UP = 2.6;
 
 describe('a house with two storeys', () => {

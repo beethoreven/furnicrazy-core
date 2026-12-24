@@ -3,6 +3,7 @@ import { facingToStep, toCentimetre } from './math.ts';
 import type { Body, Debris, World } from './model.ts';
 import { panelOf, shutPanel } from './movers.ts';
 import type { Rules } from './rules.ts';
+import { isAround } from './shapes.ts';
 import { storeyOf } from './storeys.ts';
 import { blockersFor, canSee, eyeOf, outlineOf, type Blocker, type Eye } from './sight.ts';
 
@@ -32,6 +33,8 @@ export interface View {
 }
 
 const STRUCK_SECONDS = 0.5;
+/** An outline differs this much from the body at most, metres. */
+const ROUNDING = 0.05;
 
 export function describe(world: World, rules: Rules, body: Body): SeenBody {
   const seen: SeenBody = {
@@ -72,7 +75,9 @@ export function viewOf(world: World, rules: Rules, viewer: Body): View {
   const eye = eyeOf(viewer, rules.kinds[viewer.kind]!);
   const storey = storeyOf(world.storeys, viewer.z);
   const here = (z: number) => storeyOf(world.storeys, z) === storey;
-  const others = world.bodies.filter((b) => b !== viewer && here(b.z)).map((body) => ({ body, outline: outlineOf(body) }));
+  const others = world.bodies
+    .filter((b) => b !== viewer && here(b.z) && isAround(b, eye.x, eye.y, range + ROUNDING))
+    .map((body) => ({ body, outline: outlineOf(body) }));
   const blockers = blockersFor(
     world,
     rules,

@@ -67,7 +67,7 @@ describe('a hidden player and a decoy', () => {
   it('are placed by the same draw: seats say nothing about order', () => {
     const positions = Array.from({ length: 200 }, (_, seed) => {
       const { world, seats } = createMatch(house, rules, ['pouf', 'pouf'], ['pouf'], seed);
-      return world.bodies.findIndex((b) => b.id === seats[0]) / world.bodies.length;
+      return (world.bodies.findIndex((b) => b.id === seats[0]) + 0.5) / world.bodies.length;
     });
     const mean = positions.reduce((a, b) => a + b, 0) / positions.length;
     expect(mean).toBeGreaterThan(0.42);
