@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  allFurniture,
   classic,
+  COMMON,
   demoHouse,
   dialsOf,
   fingerprint,
@@ -72,6 +74,27 @@ describe('dials', () => {
         expect(/[a-z]/i.test(`${group}${part ?? ''}${name}${unit}`), `${owner}.${key} is called "${part ?? ''} ${name}"`).toBe(false);
       }
     }
+  });
+
+  it('list the same abilities in the same order for all furniture, and every one follows the shared number at first', () => {
+    const abilities = (owner: string) => dialsOf(owner).filter((d) => d.group === COMMON);
+    const listed = (owner: string) => abilities(owner).map((d) => ({ ...d, follows: true }));
+    const shared = listed(SHARED).filter((d) => d.key !== 'framed');
+    expect(shared.map((d) => d.name)).toEqual(expect.arrayContaining(['走路速度', '轉身速度', '跳躍高度', '跳得上多高', '躲回去要多久', '視野範圍']));
+    for (const { id } of allFurniture) {
+      expect(listed(id), id).toEqual(shared);
+      expect(
+        abilities(id).every((d) => d.follows),
+        id,
+      ).toBe(true);
+    }
+  });
+
+  it('let every piece jump as high, as long and onto as much as it is told', () => {
+    const { kinds, actions } = makeRules(classic, { shared: { 'jump.height': 0.3 }, washer: { 'jump.height': 0.5, 'jump.climb': 0.9, 'jump.seconds': 0.6 } });
+    expect([kinds.sofa!.hop, kinds.washer!.hop]).toEqual([0.3, 0.5]);
+    expect(actions['washer.jump']!.phases[0]).toMatchObject({ seconds: 0.6, enter: [{ with: { to: 0.9 } }] });
+    expect(actions['sofa.jump']!.phases[0]!.enter).toBeUndefined();
   });
 
   it('follow the shared number until they have one of their own', () => {

@@ -60,19 +60,14 @@ export interface Person extends Character {
   person: NonNullable<Kind['npc']>;
 }
 /** The part of an action that a piece of furniture decides; the rest is the same for all. */
-export type Move = Pick<ActionDef, 'phases' | 'cooldown'>;
+export interface Move extends Pick<ActionDef, 'phases' | 'cooldown'> {
+  /** What it does, in a few words for whoever chooses furniture. */
+  about: string;
+}
 
 /** One piece of furniture, complete in one file. Leave out what is not made yet and keep `ready` false until it may be played. */
 export interface Furniture extends Character {
   ready: boolean;
-  /** Only where it differs from the values shared by all furniture. */
-  tune?: Partial<Pick<Kind, 'mass' | 'speed' | 'turn' | 'stepUp' | 'hp' | 'eye' | 'sight' | 'doorSeconds'>> & {
-    safeFall?: number;
-    dizzySeconds?: number;
-    hideSeconds?: number;
-  };
-  /** `height` is only for show. `climb` is the highest ledge the hop reaches; without it a hop reaches nothing. */
-  jump?: { height: number; seconds: number; climb?: number };
   attack?: Move;
   skill?: Move;
 }

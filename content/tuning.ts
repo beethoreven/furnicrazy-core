@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TOP_SPEED } from '../src/ground.ts';
 import { TICKS_PER_SECOND } from '../src/match.ts';
 import type { Mode, Phase, Ref } from '../src/model.ts';
-import { BASE } from './base.ts';
+import { BASE, type Abilities } from './base.ts';
 import { allFurniture, allNpcs } from './characters.ts';
 import { modeById } from './modes.ts';
 import published from './tuning.json' with { type: 'json' };
@@ -36,6 +36,8 @@ export interface Dial {
 interface Fitted extends Dial {
   read(): number;
   write(value: number): void;
+  /** Whether it is the number shared by all furniture, for want of one of its own. */
+  follows?(): boolean;
   /** Has to be written again whenever this other one changes. */
   after?: string;
 }
@@ -59,28 +61,42 @@ export const played = (seconds: number) => Math.max(1, Math.round(seconds * TICK
 /** Takes off what computing with fractions leaves behind. */
 const tidy = (v: number, digits = 6) => Number(v.toFixed(digits));
 
-type Body = typeof BASE;
-const BODY: Record<keyof Body, Omit<Dial, 'key'>> = {
-  hp: { group: '身體', name: '血量', unit: '', about: '1 是打中一下就壞', least: 1, most: 400, step: 1 },
-  speed: { group: '身體', name: '走路速度', unit: '公尺／秒', least: 0.5, most: 6, step: 0.1 },
-  turn: { group: '身體', name: '轉身速度', unit: '度／秒', about: '換方向走的時候，正面多快轉過去', least: 120, most: 2160, step: 20 },
-  mass: { group: '身體', name: '重量', unit: '公斤', about: '越重越難推，被打飛也滑得越近', least: 15, most: 150, step: 5 },
-  stepUp: { group: '身體', name: '一步跨得上多高', unit: '公尺', about: '樓梯一階最高 0.25，再低就上不了樓', rare: true, least: 0.25, most: 0.6, step: 0.05 },
-  sight: { group: '視野', name: '視野範圍', unit: '公尺', about: '看得到多遠。超過「畫面範圍」的部分，畫面的上下會看不到', least: 2, most: 9, step: 0.25 },
-  eye: { group: '視野', name: '眼睛高度', unit: '公尺', about: '越高，越能越過矮的東西看到後面', rare: true, least: 0.3, most: 2.2, step: 0.05 },
-  safeFall: { group: '摔下來', name: '超過多高會暈', unit: '公尺', about: '流理台高 0.9，二樓高 2.6', least: 0.3, most: 4, step: 0.1 },
-  dizzySeconds: { group: '摔下來', name: '暈多久', unit: '秒', least: 0.5, most: 8, step: 0.25 },
-  hideSeconds: { group: '躲藏和拉門', name: '躲回去要多久', unit: '秒', least: 0.5, most: 10, step: 0.1 },
-  doorSeconds: { group: '躲藏和拉門', name: '拉門要多久', unit: '秒', about: '一直按住，從關著到全開', least: 0.3, most: 10, step: 0.1 },
+/** The group of what all furniture can do. Every piece has every one of these, in this order. */
+export const COMMON = '共通能力';
+const ABILITIES: Record<keyof Abilities, Omit<Dial, 'key' | 'group'> & { part: string; key?: string }> = {
+  speed: { part: '移動', name: '走路速度', unit: '公尺／秒', least: 0.5, most: 6, step: 0.1 },
+  turn: { part: '移動', name: '轉身速度', unit: '度／秒', about: '換方向走的時候，正面多快轉過去', least: 120, most: 2160, step: 20 },
+  stepUp: { part: '移動', name: '一步跨得上多高', unit: '公尺', about: '樓梯一階最高 0.25，再低就上不了樓', least: 0.25, most: 0.6, step: 0.05 },
+  jumpHeight: { key: 'jump.height', part: '跳', name: '跳躍高度', unit: '公尺', about: '看起來的高度，不影響跳得上哪裡', least: 0, most: 1.5, step: 0.01 },
+  jumpClimb: { key: 'jump.climb', part: '跳', name: '跳得上多高', unit: '公尺', about: '0 是跳不上任何東西；流理台是 0.9', least: 0, most: 2, step: 0.05 },
+  jumpSeconds: { key: 'jump.seconds', part: '跳', name: '跳躍時間', unit: '秒', least: 0.1, most: 2, step: 0.05 },
+  hideSeconds: { part: '躲藏和拉門', name: '躲回去要多久', unit: '秒', least: 0.5, most: 10, step: 0.1 },
+  doorSeconds: { part: '躲藏和拉門', name: '拉門要多久', unit: '秒', about: '一直按住，從關著到全開', least: 0.3, most: 10, step: 0.1 },
+  sight: { part: '視野', name: '視野範圍', unit: '公尺', about: '看得到多遠。超過「畫面範圍」的部分，畫面的上下會看不到', least: 2, most: 9, step: 0.25 },
+  eye: { part: '視野', name: '眼睛高度', unit: '公尺', about: '越高，越能越過矮的東西看到後面', least: 0.3, most: 2.2, step: 0.05 },
+  safeFall: { part: '摔下來', name: '超過多高會暈', unit: '公尺', about: '流理台高 0.9，二樓高 2.6', least: 0.3, most: 4, step: 0.1 },
+  dizzySeconds: { part: '摔下來', name: '暈多久', unit: '秒', least: 0.5, most: 8, step: 0.25 },
+  hp: { part: '身體', name: '血量', unit: '', about: '1 是打中一下就壞', least: 1, most: 400, step: 1 },
+  mass: { part: '身體', name: '重量', unit: '公斤', about: '越重越難推，被打飛也滑得越近', least: 15, most: 150, step: 5 },
 };
+const NAMES = Object.keys(ABILITIES) as (keyof Abilities)[];
+/** How a number is told, where that is not how the rules keep it. */
+const TOLD: Partial<Record<keyof Abilities, number>> = { turn: DEGREES };
+const told = (name: keyof Abilities, value: number) => (TOLD[name] ? Math.round(value * TOLD[name]) : value);
+const kept = (name: keyof Abilities, value: number) => value / (TOLD[name] ?? 1);
+const abilityDials = (read: (name: keyof Abilities) => number, write: (name: keyof Abilities, value: number) => void): Fitted[] =>
+  NAMES.map((name) => ({
+    key: name,
+    ...ABILITIES[name],
+    group: COMMON,
+    read: () => told(name, read(name)),
+    write: (v) => write(name, kept(name, v)),
+  }));
+
 const PHASES: Record<string, string> = { windup: '預備', active: '出招', recovery: '收招' };
 /** What the hits of an action are called where there is more than one. */
 const HITS: Record<string, string> = { suck: '吸過來', grind: '貼著磨' };
 const TIMING = '時間';
-/** How a number of the body is told, where that is not how the rules keep it. */
-const TOLD: Partial<Record<keyof Body, number>> = { turn: DEGREES };
-const told = (key: keyof Body, value: number) => (TOLD[key] ? Math.round(value * TOLD[key]) : value);
-const kept = (key: keyof Body, value: number) => value / (TOLD[key] ?? 1);
 
 function hitDials(hit: Record<string, any>, at: string, group: string, part: string | undefined): Fitted[] {
   const where = { group, ...(part && { part }) };
@@ -120,7 +136,7 @@ function hitDials(hit: Record<string, any>, at: string, group: string, part: str
                 Object.assign(area, { from: middle - v / 2 / DEGREES, to: middle + v / 2 / DEGREES });
               },
             ),
-            { ...place('half', '掃過去的粗細', 0.02, 0.3), step: 0.01, rare: true },
+            { ...place('half', '掃過去的粗細', 0.02, 0.5), step: 0.01, rare: true },
           ]
         : [place('grow', '攻擊範圍', 0, 2, '從身體邊緣往外多遠')];
   return [
@@ -171,27 +187,21 @@ function refDials(ref: Ref, slot: string, group: string): Fitted[] {
   return [{ key: `${slot}.climb`, group, name: '跳得上多高', unit: '公尺', about: '流理台是 0.9', least: 0.25, most: 2, step: 0.05, read: () => params.to, write: (v) => (params.to = v) }]; // prettier-ignore
 }
 
-function furnitureDials(f: Furniture, shared: Body): Fitted[] {
-  const body = (Object.keys(BODY) as (keyof Body)[]).map((key) => ({
-    ...BODY[key],
-    key,
-    read: () => told(key, f.tune?.[key] ?? shared[key]),
-    write: (v: number) => (f.tune = { ...f.tune, [key]: kept(key, v) }),
-  }));
-  const { jump } = f;
-  const jumping: Fitted[] = jump
-    ? [
-        { key: 'jump.height', group: '跳', name: '跳躍高度', unit: '公尺', about: '看起來的高度，不影響跳得上哪裡', least: 0, most: 1.5, step: 0.01, read: () => jump.height, write: (v) => (jump.height = v) },
-        { key: 'jump.seconds', group: '跳', name: '跳躍時間', unit: '秒', least: 0.1, most: 2, step: 0.05, read: () => jump.seconds, write: (v) => (jump.seconds = v) },
-        { key: 'jump.climb', group: '跳', name: '跳得上多高', unit: '公尺', about: '0 是跳不上任何東西；流理台是 0.9', least: 0, most: 2, step: 0.05, read: () => jump.climb ?? 0, write: (v) => (v > 0 ? (jump.climb = v) : delete jump.climb) },
-      ] // prettier-ignore
-    : [];
-  return [...body, ...jumping, ...(f.attack ? moveDials(f.attack, 'attack', '攻擊') : []), ...(f.skill ? moveDials(f.skill, 'skill', '特殊攻擊') : [])];
+/** A piece of furniture with the abilities in which it differs from the others. */
+export interface Tuned extends Furniture {
+  own: Partial<Abilities>;
+}
+function furnitureDials(f: Tuned, shared: Abilities): Fitted[] {
+  const abilities = abilityDials(
+    (name) => f.own[name] ?? shared[name],
+    (name, v) => (f.own[name] = v),
+  ).map((d, i) => ({ ...d, follows: () => f.own[NAMES[i]!] === undefined }));
+  return [...abilities, ...(f.attack ? moveDials(f.attack, 'attack', '攻擊') : []), ...(f.skill ? moveDials(f.skill, 'skill', '特殊攻擊') : [])];
 }
 
 interface Everything {
-  shared: Body;
-  furniture: Furniture[];
+  shared: Abilities;
+  furniture: Tuned[];
   people: Person[];
   mode: Mode;
 }
@@ -199,8 +209,11 @@ const summonOf = (mode: Mode) => mode.triggers.flatMap((t) => t.do).find((ref) =
 
 function sharedDials({ shared, mode }: Everything): Fitted[] {
   return [
-    ...(Object.keys(BODY) as (keyof Body)[]).map((key) => ({ ...BODY[key], key, read: () => told(key, shared[key]), write: (v: number) => (shared[key] = kept(key, v)) })),
-    { key: 'framed', group: '全部傢俱一樣', name: '畫面範圍', unit: '公尺', about: '自己的傢俱往上下看得到多遠', least: 4, most: 9, step: 0.25, read: () => mode.framed, write: (v) => (mode.framed = v) },
+    ...abilityDials(
+      (name) => shared[name],
+      (name, v) => (shared[name] = v),
+    ),
+    { key: 'framed', group: COMMON, part: '全部傢俱一樣', name: '畫面範圍', unit: '公尺', about: '自己的傢俱往上下看得到多遠', least: 4, most: 9, step: 0.25, read: () => mode.framed, write: (v) => (mode.framed = v) },
   ]; // prettier-ignore
 }
 function personDials(p: Person, { mode }: Everything): Fitted[] {
@@ -228,7 +241,7 @@ export function tuned(numbers: Numbers, mode: Mode): Everything {
   // What cannot be turned, such as the models, is not copied.
   const all: Everything = {
     ...structuredClone({ shared: BASE, mode }),
-    furniture: allFurniture.map((f) => ({ ...f, ...structuredClone({ tune: f.tune, jump: f.jump, attack: f.attack, skill: f.skill }) })),
+    furniture: allFurniture.map((f) => ({ ...f, ...structuredClone({ attack: f.attack, skill: f.skill }), own: {} })),
     people: allNpcs.map((p) => ({ ...p, person: structuredClone(p.person) })),
   };
   turn(sharedDials(all), numbers[SHARED]);
@@ -263,11 +276,8 @@ function rareOnes(owner: string): Set<string> {
 
 /** Everything that can be tuned about one owner, with its value under `numbers`. */
 export function dialsOf(owner: string, numbers: Numbers = {}): DialValue[] {
-  const all = tuned(numbers, EVERYTHING);
-  const own = all.furniture.find((x) => x.id === owner)?.tune;
-  const isFurniture = all.furniture.some((x) => x.id === owner);
   const rares = rareOnes(owner);
-  return fit(owner, all).map(({ key, group, part, name, unit, about, least, most, step, read }) => ({
+  return fit(owner, tuned(numbers, EVERYTHING)).map(({ key, group, part, name, unit, about, least, most, step, read, follows }) => ({
     key,
     group,
     ...(part && { part }),
@@ -279,11 +289,15 @@ export function dialsOf(owner: string, numbers: Numbers = {}): DialValue[] {
     ...(about && { about }),
     ...(rares.has(key) && { rare: true }),
     value: tidy(read()),
-    follows: isFurniture && key in BODY && own?.[key as keyof Body] === undefined,
+    follows: follows?.() ?? false,
   }));
 }
 /** What a number is called where its group is not to be seen. */
-export const fullName = ({ group, part, name }: Dial) => `${part && part !== TIMING ? `${group}・${part}` : group}：${name}`;
+export function fullName({ group, part, name }: Dial) {
+  // What all furniture can do goes by names of its own.
+  if (group === COMMON) return name;
+  return `${part && part !== TIMING ? `${group}・${part}` : group}：${name}`;
+}
 export const tuningOwners = () => [SHARED, ...allFurniture.map((f) => f.id), ...allNpcs.map((p) => p.id)];
 
 const file = z.strictObject({

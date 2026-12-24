@@ -24,10 +24,22 @@ describe('content', () => {
     }
   });
 
-  it('gives every piece of furniture the same weight and speed for now', () => {
-    const { kinds } = makeRules(classic, {});
+  it('gives every piece of furniture the same abilities, so that what differs stands in one place', () => {
+    const { kinds, actions } = makeRules(classic, {});
     for (const { id } of allNpcs) delete kinds[id];
-    for (const key of ['mass', 'speed', 'turn', 'hp', 'stepUp'] as const) expect(new Set(Object.values(kinds).map((k) => k[key])).size, key).toBe(1);
+    for (const key of ['mass', 'speed', 'turn', 'hp', 'stepUp', 'sight', 'eye', 'doorSeconds', 'hop'] as const) {
+      expect(new Set(Object.values(kinds).map((k) => k[key])).size, key).toBe(1);
+    }
+    for (const what of ['hide', 'jump', 'dizzy']) {
+      expect(new Set(Object.keys(kinds).map((id) => JSON.stringify(actions[`${id}.${what}`]!.phases))).size, what).toBe(1);
+    }
+  });
+
+  it('gives every finished piece an attack and a special attack, and says what they do', () => {
+    for (const f of allFurniture.filter((x) => x.ready)) {
+      for (const slot of ['attack', 'skill'] as const) expect(f[slot]?.about, `${f.id}.${slot}`).toMatch(/^[^a-z]{3,20}$/i);
+      expect(f.model.sockets?.tell, f.id).toBeDefined();
+    }
   });
 
   it('has every motion that its models refer to', () => {

@@ -69,7 +69,7 @@ export const fridge: Furniture = {
       { shape: { kind: 'box', size: [0.34, 0.025, 0.045], r: 0.012 }, at: [0, 1.775, -0.08], rot: [0, 120, 0], paint: 'ice', outline: false },
     ],
     sockets: { tell: { at: [0, 1.72, 0.1], size: 0.12, gap: 0.42 } },
-    motions: { move: { clip: 'waddle', amp: 0.7 }, attack: { clip: 'door-slam' } },
+    motions: { move: { clip: 'waddle', amp: 0.7 }, attack: { clip: 'door-slam' }, skill: { clip: 'topple' } },
   },
   clips: {
     'door-slam': {
@@ -105,10 +105,54 @@ export const fridge: Furniture = {
         },
       ],
     },
+    // Leans back, falls over the front edge of its underside, and gets up again.
+    topple: {
+      clock: 'action',
+      tracks: [
+        {
+          on: 'root',
+          ch: 'rx',
+          keys: [
+            [0, 0],
+            [0.55, -9, 'out'],
+            [1, 55, 'in'],
+            [1.4, 90],
+            [1.7, 84, 'out'],
+            [2, 90, 'in'],
+            [2.35, 90],
+            [2.85, -5, 'inOut'],
+            [3, 0, 'inOut'],
+          ],
+        },
+        {
+          on: 'root',
+          ch: 'y',
+          keys: [
+            [0, 0],
+            [0.55, 0.06, 'out'],
+            [1, 0.32, 'in'],
+            [1.4, 0.39],
+            [2.35, 0.39],
+            [2.85, 0.04, 'inOut'],
+            [3, 0, 'inOut'],
+          ],
+        },
+        {
+          on: 'root',
+          ch: 'z',
+          keys: [
+            [0.55, 0],
+            [1, 0.17, 'in'],
+            [1.4, 0.39],
+            [2.35, 0.39],
+            [2.85, 0, 'inOut'],
+          ],
+        },
+      ],
+    },
   },
-  jump: { height: 0.07, seconds: 0.45 },
   attack: {
-    // swings its door
+    about: '甩開門，掃過前面',
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.3 },
@@ -119,6 +163,21 @@ export const fridge: Furniture = {
         each: [{ use: 'attack.hit', with: { area: { kind: 'sweep', length: 1.2, half: 0.08, from: -1.4, to: 1.4 }, damage: 20, knock: 100 } }],
       },
       { name: 'recovery', seconds: 0.45, move: 0.3 },
+    ],
+  },
+  skill: {
+    about: '整台往前倒下去壓，爬起來比較慢',
+    cooldown: 6,
+    phases: [
+      { name: 'windup', seconds: 0.65, move: 0 },
+      {
+        name: 'active',
+        seconds: 0.2,
+        move: 0,
+        anchored: true,
+        each: [{ use: 'attack.hit', with: { area: { kind: 'sweep', length: 2.1, half: 0.38, from: -0.0873, to: 0.0873 }, damage: 20, knock: 60 } }],
+      },
+      { name: 'recovery', seconds: 1.1, move: 0 },
     ],
   },
 };

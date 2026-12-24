@@ -72,9 +72,8 @@ export const pouf: Furniture = {
       ],
     },
   },
-  jump: { height: 0.2, seconds: 0.4 },
   attack: {
-    // bounces into things
+    about: '彈出去撞',
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.3 },
@@ -83,7 +82,7 @@ export const pouf: Furniture = {
     ],
   },
   skill: {
-    // springs high enough to land on a counter without stairs
+    about: '高高彈起，跳得上流理台',
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0 },

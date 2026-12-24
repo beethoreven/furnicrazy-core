@@ -2,10 +2,10 @@ import { builtInEffects, builtInEndings } from '../src/effects.ts';
 import type { ActionDef, Kind, Mode } from '../src/model.ts';
 import { builtInBrains, builtInReactions } from '../src/people.ts';
 import { defineRules, type Rules } from '../src/rules.ts';
-import { BASE } from './base.ts';
+import { BASE, type Abilities } from './base.ts';
 import { classic } from './modes.ts';
-import { PUBLISHED, tuned, type Numbers } from './tuning.ts';
-import type { Furniture, Person } from './types.ts';
+import { PUBLISHED, tuned, type Numbers, type Tuned } from './tuning.ts';
+import type { Person } from './types.ts';
 
 export * from './base.ts';
 export * from './characters.ts';
@@ -38,43 +38,57 @@ const slideDoor: ActionDef = {
   phases: [{ name: 'channel', seconds: 1, move: 0, each: [{ use: 'target.slide' }] }],
 };
 
-type Shared = ReturnType<typeof tuned>['shared'];
-
-function actionsOf(f: Furniture, shared: Shared): ActionDef[] {
-  const usual = { interruptedBy: ['forced'], retryAfter: 1, reveals: true };
-  const actions: ActionDef[] = [
-    hide(f.id, f.tune?.hideSeconds ?? shared.hideSeconds),
+const usual = { interruptedBy: ['forced'], retryAfter: 1, reveals: true };
+const jump = (id: string, { jumpSeconds, jumpClimb }: Abilities): ActionDef => ({
+  id: `${id}.jump`,
+  ...usual,
+  cooldown: 0.15,
+  retryAfter: 0,
+  phases: [
     {
-      id: `${f.id}.dizzy`,
-      ...usual,
-      retryAfter: 0,
-      interruptedBy: [],
-      cooldown: 0,
-      phases: [{ name: 'dizzy', seconds: f.tune?.dizzySeconds ?? shared.dizzySeconds, move: 0 }],
+      name: 'air',
+      seconds: jumpSeconds,
+      move: 1,
+      ...(jumpClimb > 0 && { enter: [{ use: 'self.stepUp', with: { to: jumpClimb } }], exit: [{ use: 'self.stepUp' }] }),
     },
+  ],
+});
+const dizzy = (id: string, { dizzySeconds: seconds }: Abilities): ActionDef => ({
+  id: `${id}.dizzy`,
+  ...usual,
+  retryAfter: 0,
+  interruptedBy: [],
+  cooldown: 0,
+  phases: [{ name: 'dizzy', seconds, move: 0 }],
+});
+
+function actionsOf(f: Tuned, shared: Abilities): ActionDef[] {
+  const abilities = { ...shared, ...f.own };
+  return [
+    hide(f.id, abilities.hideSeconds),
+    dizzy(f.id, abilities),
+    jump(f.id, abilities),
+    ...(['attack', 'skill'] as const).flatMap((slot) => {
+      const move = f[slot];
+      return move ? [{ id: `${f.id}.${slot}`, ...usual, cooldown: move.cooldown, phases: move.phases }] : [];
+    }),
   ];
-  if (f.attack) actions.push({ id: `${f.id}.attack`, ...usual, ...f.attack });
-  if (f.skill) actions.push({ id: `${f.id}.skill`, ...usual, ...f.skill });
-  if (f.jump) {
-    const { seconds, climb } = f.jump;
-    const reach = climb ? { enter: [{ use: 'self.stepUp', with: { to: climb } }], exit: [{ use: 'self.stepUp' }] } : {};
-    actions.push({ id: `${f.id}.jump`, ...usual, cooldown: 0.15, retryAfter: 0, phases: [{ name: 'air', seconds, move: 1, ...reach }] });
-  }
-  return actions;
 }
 
-function kindOf(f: Furniture, shared: Shared): Kind {
-  const { safeFall, dizzySeconds: _, hideSeconds: __, ...body } = { ...shared, ...f.tune };
-  const slots: Kind['slots'] = { hide: `${f.id}.hide` };
-  for (const slot of ['attack', 'skill', 'jump'] as const) if (f[slot]) slots[slot] = `${f.id}.${slot}`;
-  return { id: f.id, ...f.size, ...body, hop: f.jump?.height ?? 0, slots, fall: { safe: safeFall, action: `${f.id}.dizzy` } };
+const bodyOf = ({ speed, turn, stepUp, doorSeconds, sight, eye, hp, mass }: Abilities) => ({ speed, turn, stepUp, doorSeconds, sight, eye, hp, mass });
+function kindOf(f: Tuned, shared: Abilities): Kind {
+  const abilities = { ...shared, ...f.own };
+  const slots: Kind['slots'] = { hide: `${f.id}.hide`, jump: `${f.id}.jump` };
+  for (const slot of ['attack', 'skill'] as const) if (f[slot]) slots[slot] = `${f.id}.${slot}`;
+  const fall = { safe: abilities.safeFall, action: `${f.id}.dizzy` };
+  return { id: f.id, ...f.size, ...bodyOf(abilities), hop: abilities.jumpHeight, slots, fall };
 }
 
 /** People have nothing to do with what is tuned for furniture. */
 function personKind(p: Person): Kind {
-  const { safeFall, dizzySeconds: _, hideSeconds: __, ...body } = BASE;
-  const { sight = body.sight } = p.person.brain.with as { sight?: number };
-  return { id: p.id, ...p.size, ...body, sight, hop: 0, speed: p.speed, stepUp: 0, slots: {}, fall: { safe: safeFall, action: slideDoor.id }, npc: p.person };
+  const { sight = BASE.sight } = p.person.brain.with as { sight?: number };
+  const fall = { safe: BASE.safeFall, action: slideDoor.id };
+  return { id: p.id, ...p.size, ...bodyOf(BASE), sight, hop: 0, speed: p.speed, stepUp: 0, slots: {}, fall, npc: p.person };
 }
 
 /** The rules of a match: the content with `numbers` on top, played in `mode`. */

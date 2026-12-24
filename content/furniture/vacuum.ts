@@ -127,9 +127,8 @@ export const vacuum: Furniture = {
       ],
     },
   },
-  jump: { height: 0.14, seconds: 0.4 },
   attack: {
-    // draws in whatever is in front, then grinds at it
+    about: '把前面的吸過來磨',
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.5 },
@@ -147,7 +146,7 @@ export const vacuum: Furniture = {
     ],
   },
   skill: {
-    // the other way round: blows everything in front away, hardly hurts
+    about: '往前猛吹一大口，又寬又遠',
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.3 },

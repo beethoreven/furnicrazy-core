@@ -55,6 +55,24 @@ describe('attacks', () => {
     });
   }
 
+  /** Whether an attack breaks a small player whose middle is `ahead` metres before and `aside` metres beside the attacker's. */
+  const breaks = (kind: string, slot: 'attack' | 'skill', ahead: number, aside: number) => {
+    const w = worldOf();
+    const target = put(w, 'pouf', 6 + ahead, 5 + aside);
+    run(w, 2.5, press(put(w, kind, 6, 5), slot));
+    return !w.bodies.includes(target);
+  };
+  it.each([
+    // With a pillow in a circle; falling over ahead; spinning; a thin jet.
+    { kind: 'sofa', slot: 'skill', hit: [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]], missed: [[2, 0], [0, 2]] },
+    { kind: 'fridge', slot: 'skill', hit: [[1.2, 0], [2.3, 0], [2, 0.5]], missed: [[2.8, 0], [1.5, 1], [-1, 0], [0, 1]] },
+    { kind: 'washer', slot: 'attack', hit: [[0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85]], missed: [[1.4, 0], [0, 1.4]] },
+    { kind: 'washer', slot: 'skill', hit: [[1, 0], [3.3, 0], [3.3, 0.5]], missed: [[4, 0], [3, 1.2], [-1, 0], [0, 1]] },
+  ] as const)("$kind's $slot reaches where it looks as if it did, and nowhere else", ({ kind, slot, hit, missed }) => {
+    expect(hit.map(([x, y]) => breaks(kind, slot, x, y))).toEqual(hit.map(() => true));
+    expect(missed.map(([x, y]) => breaks(kind, slot, x, y))).toEqual(missed.map(() => false));
+  }); // prettier-ignore
+
   it('takes more hits where furniture is given more health', () => {
     const w = worldOf();
     const a = put(w, 'fridge', 6, 5);
