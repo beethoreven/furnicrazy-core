@@ -289,8 +289,8 @@ function sharedDials({ shared, mode }: Everything): Fitted[] {
       (name, v) => (shared[name] = v),
     ),
     { key: 'framed', group: COMMON, part: '全部傢俱一樣', name: '畫面範圍', unit: '公尺', about: '自己的傢俱往上下看得到多遠', least: 4, most: 9, step: 0.25, read: () => mode.framed, write: (v) => (mode.framed = v) },
-    { key: 'repair.after', group: COMMON, part: '家具維修', name: '壞掉後多久復活', unit: '秒', least: 0.5, most: 20, step: 0.5, read: () => mode.repair?.after ?? 0, write: (v) => mode.repair && (mode.repair.after = v) },
-    { key: 'repair.safe', group: COMMON, part: '家具維修', name: '復活後無敵多久', unit: '秒', about: '這段時間會閃爍，不能攻擊也不能躲', least: 0.5, most: 15, step: 0.5, read: () => mode.repair?.safe ?? 0, write: (v) => mode.repair && (mode.repair.safe = v) },
+    { key: 'repair.after', group: COMMON, part: '傢俱維修', name: '壞掉後多久復活', unit: '秒', least: 0.5, most: 20, step: 0.5, read: () => mode.repair?.after ?? 0, write: (v) => mode.repair && (mode.repair.after = v) },
+    { key: 'repair.safe', group: COMMON, part: '傢俱維修', name: '復活後無敵多久', unit: '秒', about: '這段時間會閃爍，不能攻擊', least: 0.5, most: 15, step: 0.5, read: () => mode.repair?.safe ?? 0, write: (v) => mode.repair && (mode.repair.safe = v) },
   ]; // prettier-ignore
 }
 function personDials(p: Person, { mode }: Everything): Fitted[] {

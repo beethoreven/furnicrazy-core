@@ -60,7 +60,7 @@ export const roomSettings: RoomSetting[] = [
     options: [60, 120, 180, 300, 480, LONGEST, 0].map((s) => ({
       value: String(s),
       name: lengthInWords(s),
-      about: s === 0 ? `打到只剩一件傢俱為止。開「家具維修」時最多 ${LONGEST / 60} 分鐘。` : '時間到就結算。',
+      about: s === 0 ? `打到只剩一件傢俱為止。開「傢俱維修」時最多 ${LONGEST / 60} 分鐘。` : '時間到就結算。',
     })),
   },
   { id: 'numbers', name: '傢俱數值', usual: 'published', options: [{ value: 'published', name: '正式的' }] },

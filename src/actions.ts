@@ -23,8 +23,8 @@ export function startAction(world: World, rules: Rules, body: Body, id: string, 
   if (!actor || !def || actor.action || body.fall || (actor.cooldowns[id] ?? 0) > 0) return false;
   // While hidden, an action either reveals or does not start: nothing may change that others could notice.
   if (actor.hidden && !def.reveals) return false;
-  const { attack, skill, hide } = rules.kinds[body.kind]!.slots;
-  if (isSafe(world, body) && [attack, skill, hide].includes(id)) return false;
+  const { attack, skill } = rules.kinds[body.kind]!.slots;
+  if (isSafe(world, body) && (id === attack || id === skill)) return false;
   if (def.reveals) reveal(world, body);
   actor.action = { id, phase: 0, ticks: 0, began: world.tick, dx: body.ux, dy: body.uy, target, hits: {} };
   return true;

@@ -8,7 +8,7 @@ export const classic: Mode = {
   decoys: 4.2,
   framed: 6,
   seconds: 120,
-  points: { broke: 1, survived: 2 },
+  points: { broke: 1, survived: 2, unbroken: 0 },
   hurtReveals: true,
   repair: null,
   ending: { use: 'last.standing' },
@@ -25,6 +25,8 @@ export interface Extra {
   people: Mode['people'];
   triggers: Mode['triggers'];
   repair?: Mode['repair'];
+  /** Points for never having been broken, where that is not the same as being whole at the end. */
+  unbroken?: number;
 }
 const babies: Extra = {
   id: 'babies',
@@ -52,11 +54,13 @@ const pets: Extra = {
 };
 const repairs: Extra = {
   id: 'repairs',
-  name: '家具維修',
-  about: '被打壞不會出局，修好就在屋裡隨便一個地方復活。剛回來的那幾秒會閃爍，誰都打不壞你，你可以走動和拉門，但還不能攻擊，也不能躲。打到時間到為止。',
+  name: '傢俱維修',
+  about:
+    '被打壞不會出局，修好就在屋裡隨便一個地方復活。剛回來的那幾秒會閃爍，誰都打不壞你，你可以走動、躲和拉門，但還不能攻擊。打到時間到為止，整場沒壞過的額外加 3 分。',
   people: [],
   triggers: [],
   repair: { after: 3, safe: 3 },
+  unbroken: 3,
 };
 export const extras: Extra[] = [babies, pets, repairs];
 
@@ -70,10 +74,12 @@ export function modeWith(ids: readonly string[]): Mode {
     people: structuredClone(chosen.flatMap((e) => e.people)),
     triggers: structuredClone(chosen.flatMap((e) => e.triggers)),
     repair: structuredClone(chosen.find((e) => e.repair)?.repair ?? null),
+    points: { ...classic.points, unbroken: chosen.reduce((sum, e) => sum + (e.unbroken ?? 0), 0) },
   };
 }
 /** The same by the name of the mode, which lists the extras. */
 export const modeById = (id: string) => modeWith(id.split('+'));
 
 /** How points are given, in one sentence. */
-export const pointsInWords = ({ points }: Mode) => `打壞一個對手加 ${points.broke} 分，活到最後加 ${points.survived} 分，同分就同名次。`;
+export const pointsInWords = ({ points }: Mode) =>
+  `打壞一個對手加 ${points.broke} 分，${points.unbroken > 0 ? '時間到時沒壞' : '活到最後'}加 ${points.survived} 分，${points.unbroken > 0 ? `整場都沒壞過再加 ${points.unbroken} 分，` : ''}同分就同名次。`;

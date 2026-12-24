@@ -4,8 +4,8 @@ import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 6;
-export const CORE_VERSION = '0.5.3';
+export const PROTOCOL = 7;
+export const CORE_VERSION = '0.5.4';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -118,6 +118,8 @@ export interface Place {
   /** Opponents broken. */
   broke: number;
   survived: boolean;
+  /** Never broken, where that is worth points. */
+  unbroken: boolean;
 }
 /** `full`: the room. `busy`: the whole server. */
 export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';

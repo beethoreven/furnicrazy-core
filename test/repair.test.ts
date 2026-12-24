@@ -33,8 +33,8 @@ describe('furniture that is repaired', () => {
     expect(back.actor!.hidden).toBe(false);
     expect([back.x, back.y]).not.toEqual([3, 5]);
     expect(w.broke).toEqual({ 2: 1 });
-    // Whole again at the end is whole.
-    expect(standings(w, rules).map((s) => [s.body, s.points])).toEqual([[2, 3], [1, 2]]); // prettier-ignore
+    // Whole again at the end is whole, but never to have been broken is worth more.
+    expect(standings(w, rules).map((s) => [s.body, s.points])).toEqual([[2, 6], [1, 2]]); // prettier-ignore
   });
 
   it('comes back all over the house, also where it is full', () => {
@@ -65,8 +65,8 @@ describe('furniture that is repaired', () => {
     expect(again(w, back)).toBeUndefined();
   });
 
-  it('can walk meanwhile, but neither attack nor hide', () => {
-    for (const slot of ['attack', 'skill', 'hide'] as const) {
+  it('can walk and hide meanwhile, but not attack', () => {
+    for (const slot of ['attack', 'skill'] as const) {
       const { w, back } = repaired();
       run(w, 0.5, press(back, slot), endless);
       expect(back.actor!.action, slot).toBeNull();
@@ -74,6 +74,9 @@ describe('furniture that is repaired', () => {
       run(w, 0.1, press(back, slot), endless);
       expect(back.actor!.action, slot).not.toBeNull();
     }
+    const hider = repaired();
+    run(hider.w, 1.6, press(hider.back, 'hide'), endless);
+    expect(hider.back.actor!.hidden).toBe(true);
     const { w, back } = repaired();
     const { x } = back;
     run(w, 0.5, walk(back, x < 6 ? 1 : -1, 0), endless);

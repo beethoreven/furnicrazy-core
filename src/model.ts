@@ -56,7 +56,7 @@ export interface Actor {
   /** When it last finished hiding, and when it last came alive. */
   hiddenTick: number;
   revealedTick: number;
-  /** Until this tick nothing can hurt it, and it can neither attack nor hide. */
+  /** Until this tick nothing can hurt it, and it cannot attack. */
   safeUntil: number;
   action: RunningAction | null;
   /** Whether the key for things of the house was down in the last tick. */
@@ -311,8 +311,8 @@ export interface Mode {
   framed: number;
   /** The match ends after this many seconds; null for no limit. */
   seconds: number | null;
-  /** What it is worth to break an opponent, and to be still whole at the end. */
-  points: { broke: number; survived: number };
+  /** What it is worth to break an opponent, to be whole at the end, and never to have been broken on top of that. */
+  points: { broke: number; survived: number; unbroken: number };
   hurtReveals: boolean;
   /** Whatever breaks comes back `after` seconds and is `safe` for so many more; null if it is gone for good. */
   repair: { after: number; safe: number } | null;
