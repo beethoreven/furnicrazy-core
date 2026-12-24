@@ -22,6 +22,9 @@ export interface Contact {
 
 export const outerRadius = (shape: Footprint) => length(shape.hx, shape.hy) + shape.r;
 
+/** Half of how far a shape reaches along a direction. */
+export const extent = (s: Placed, x: number, y: number) => s.hx * Math.abs(s.ux * x + s.uy * y) + s.hy * Math.abs(-s.uy * x + s.ux * y) + s.r;
+
 /** Whether the upright box around a shape comes closer than `reach` to (x, y). Cheap, and never misses what is that close. */
 export const isAround = (shape: Placed, x: number, y: number, reach: number) =>
   Math.abs(shape.x - x) < shape.hx * Math.abs(shape.ux) + shape.hy * Math.abs(shape.uy) + shape.r + reach &&

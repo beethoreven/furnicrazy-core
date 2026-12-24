@@ -35,7 +35,8 @@ function reached(house: Scene) {
     return Array.from({ length: columns * rows }, (_, cell) => {
       const [x, y] = middle(cell);
       const z = Math.max(...toStandOn.filter((s) => distanceTo(s, x, y) < 1e-6).map((s) => s.top));
-      return inTheWay.some((s) => s.top > z + 0.26 && distanceTo(s, x, y) < HALF) ? -Infinity : z;
+      // One can only step onto what can be stood on, however low the rest is.
+      return inTheWay.some((s) => s.top > z + (s.stand ? 0.26 : 1e-3) && distanceTo(s, x, y) < HALF) ? -Infinity : z;
     });
   });
   const regions: Set<number>[] = [];

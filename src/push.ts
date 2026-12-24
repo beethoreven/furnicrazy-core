@@ -1,7 +1,7 @@
 import { length } from './math.ts';
 import { moveBody, turnBody } from './ground.ts';
 import type { Body, World } from './model.ts';
-import { contact, meetingPoint, outerRadius } from './shapes.ts';
+import { contact, extent, meetingPoint, outerRadius } from './shapes.ts';
 
 /** Pushing works when the way of travel is within 60 degrees of straight into the other body; flatter than that slides past. */
 const PUSHING_COSINE = 0.5;
@@ -52,9 +52,6 @@ function leverage(body: Body, px: number, py: number, wx: number, wy: number, st
   const give = 1 + lever ** 2 / resistance;
   return { ease: give / body.mass, move: 1 / give, turn: lever / resistance / give };
 }
-
-/** Half of the body's extent along a direction. */
-const extent = (b: Body, x: number, y: number) => b.hx * Math.abs(b.ux * x + b.uy * y) + b.hy * Math.abs(-b.uy * x + b.ux * y) + b.r;
 
 /** Returns whether the two were in each other's way. */
 function pushPair(world: World, a: Body, b: Body, state: PushState): boolean {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { house, kinds, press, put, run, walk, worldOf } from './helpers.ts';
+import { houseById } from '../content/index.ts';
+import { house, kinds, press, put, room, run, scene, walk, worldOf } from './helpers.ts';
 
 const at = (b: { x: number; y: number; z: number }) => [b.x, b.y, b.z].map((v) => Math.round(v * 100) / 100);
 
 describe('walking', () => {
   it('climbs a stair because every step is low enough', () => {
-    for (const kind of ['vacuum', 'pouf', 'fridge']) {
+    for (const kind of kinds) {
       const w = worldOf(house);
       const b = put(w, kind, 2.9, 2.9, { on: 'kitchen', turn: -Math.PI / 2 });
       run(w, 2, walk(b, 0, -1));
@@ -43,6 +44,43 @@ describe('walking', () => {
       expect(b.x).toBeLessThan(11.9);
       expect(b.y).toBeLessThan(9.9);
     }
+  });
+
+  describe('against the edge of an opening', () => {
+    const wall = { id: 'inner', storey: 'ground', path: [[600, 0], [600, 1000]] as [number, number][], thickness: 10, height: 240, look: 'plaster', openings: [{ id: 'way', segment: 0, from: 380, to: 620 }] }; // prettier-ignore
+    const zones = [{ id: 'west', surface: 'floor', area: [20, 20, 560, 960] as [number, number, number, number], max: 9 }];
+    /** Walks east for two seconds towards an opening whose frame catches the body by so many metres. */
+    const caughtBy = (kind: string, metres: number, hidden = false) => {
+      const w = worldOf(room({ walls: [wall], zones }));
+      const b = put(w, kind, 4, 5, { hidden });
+      // It turns to where it walks, so its width lies across the way.
+      b.y = 3.8 + b.hy - metres;
+      if (hidden) b.x = 6 - 0.05 - b.hx;
+      run(w, 2, walk(b, 1, 0));
+      return b;
+    };
+    it('is led through if it catches by little', () => {
+      for (const kind of kinds) expect(caughtBy(kind, 0.3).x, kind).toBeGreaterThan(7);
+    });
+    it('stops, and stays where it is, if it catches by more', () => {
+      for (const kind of kinds) {
+        const b = caughtBy(kind, 0.45);
+        expect(b.x, kind).toBeLessThan(6);
+        expect(b.y, kind).toBeCloseTo(3.8 + b.hy - 0.45, 5);
+      }
+    });
+    it('stays hidden, and in its place, if it is', () => {
+      const b = caughtBy('fridge', 0.3, true);
+      expect(b.actor!.hidden).toBe(true);
+      expect(b.y).toBeCloseTo(3.8 + b.hy - 0.3, 5);
+    });
+  });
+
+  it('gets up a stair that it takes too close to the wall of the storey above', () => {
+    const w = worldOf(scene(houseById('court_house')));
+    const b = put(w, 'sofa', 6.95, 15.3, { on: 'stair_hall', turn: -Math.PI / 2 });
+    run(w, 4, walk(b, 0, -1));
+    expect(b.z).toBeCloseTo(2.6, 5);
   });
 
   it('does not pass through a wall however hard it is hit', () => {

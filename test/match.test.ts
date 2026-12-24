@@ -22,7 +22,7 @@ function randomPlay(world: World, seats: number[]) {
 const eight = Array.from({ length: 8 }, (_, i) => kinds[i % kinds.length]!);
 
 describe('whole matches', () => {
-  it('stay sound for a minute of random keys', { timeout: 30_000 }, () => {
+  it('stay sound for a minute of random keys', () => {
     for (let seed = 0; seed < 12; seed++) {
       const { world, seats } = createMatch(house, rules, eight, kinds, seed);
       const play = randomPlay(world, seats);

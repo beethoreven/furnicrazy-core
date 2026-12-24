@@ -15,7 +15,7 @@ const adults = (w: World) => w.bodies.filter((b) => b.kind === 'adult');
 const go = (w: World, seconds: number, intents?: Parameters<typeof run>[2]) => run(w, seconds, intents, babies);
 
 describe('babies', () => {
-  it('wander through the house without leaving it, climbing or shoving anything', { timeout: 60_000 }, () => {
+  it('wander through the house without leaving it, climbing or shoving anything', () => {
     for (const file of allHouses) {
       const s = scene(file);
       const { world } = createMatch(s, { ...babies, mode: { ...babies.mode, decoys: 6 } }, ['pouf', 'sofa'], kinds, 3);
@@ -156,7 +156,7 @@ describe('the adult', () => {
 });
 
 describe('every mode in every house', () => {
-  it('runs for a minute', { timeout: 20_000 }, () => {
+  it('runs for a minute', () => {
     for (const { rules } of allModes) {
       for (const file of allHouses) {
         const r = endlessRules(rules);

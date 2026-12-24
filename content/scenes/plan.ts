@@ -21,7 +21,7 @@ export interface Way {
   between: [string, string];
   /** Where its middle lies: x for a wall that runs west to east, y for one that runs north to south. */
   at: number;
-  /** Usually as wide as a sofa needs. */
+  /** Usually wide enough for two to pass each other. */
   wide?: number;
   /** A sliding door in it, which needs as much unbroken wall beside it. */
   door?: boolean;

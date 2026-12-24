@@ -1,6 +1,6 @@
-import { length, rotate } from './math.ts';
+import { clamp, length, rotate } from './math.ts';
 import type { Body, Solid, World } from './model.ts';
-import { contact, covers, isAround, nearestInside, outerRadius } from './shapes.ts';
+import { contact, covers, extent, isAround, nearestInside, outerRadius } from './shapes.ts';
 
 const TOLERANCE = 1e-3;
 /** Longest move before collisions are checked again. */
@@ -151,6 +151,46 @@ export function continueFall(body: Body): number | null {
   return fall.fromZ - fall.toZ;
 }
 
+/** Whoever walks against an edge that catches by less than this is led past it, metres. Seen from above, nobody aims so exactly. */
+const SLIP = 0.4;
+/** How far ahead the way has to be clear for that. */
+const AHEAD = 0.12;
+
+/** How far to the right of (dx, dy) the body has to go to get on, negative for the left; 0 if there is no short way. */
+function wayPast(body: Body, dx: number, dy: number, solids: Solid[]) {
+  const ahead: Body = { ...body, x: body.x + dx * AHEAD, y: body.y + dy * AHEAD };
+  const ground = supportAt(ahead, ahead.x, ahead.y, solids);
+  if (!ground) return 0;
+  // On a stair it is what lies beside the next step that counts, such as the edge of the floor above.
+  ahead.z = Math.max(body.z, ground.top);
+  const isStopped = (b: Body, s: Solid) => contact(b, s) !== null && blocks(b, s, solids);
+  let left = 0;
+  let right = 0;
+  for (const s of solids) {
+    if (!isStopped(ahead, s)) continue;
+    const offset = (s.x - ahead.x) * -dy + (s.y - ahead.y) * dx;
+    const apart = extent(ahead, -dy, dx) + extent(s, -dy, dx) + TOLERANCE;
+    left = Math.min(left, offset - apart);
+    right = Math.max(right, offset + apart);
+  }
+  for (const way of -left < right ? [left, right] : [right, left]) {
+    if (way === 0 || Math.abs(way) > SLIP) continue;
+    const there: Body = { ...ahead, x: ahead.x - dy * way, y: ahead.y + dx * way };
+    if (!solids.some((s) => isStopped(there, s))) return way;
+  }
+  return 0;
+}
+
+/** Leads somebody who hardly got on since (x, y) past the edge that is in the way. */
+function slipPast(world: World, body: Body, x: number, y: number, wx: number, wy: number) {
+  const speed = length(wx, wy);
+  const [dx, dy] = [wx / speed, wy / speed];
+  const step = speed / world.hz;
+  if (body.fall || (body.x - x) * dx + (body.y - y) * dy > step / 2) return;
+  const way = clamp(wayPast(body, dx, dy, solidsNear(world, body, SLIP + AHEAD)), -step, step);
+  if (way !== 0) moveBody(world, body, -dy * way, dx * way, true);
+}
+
 /** Walking (wx, wy) plus whatever velocity knocks have left. Clients run this too, to show their own furniture without delay. */
 export function moveUnderOwnPower(world: World, body: Body, wx: number, wy: number) {
   const dt = 1 / world.hz;
@@ -168,7 +208,9 @@ export function moveUnderOwnPower(world: World, body: Body, wx: number, wy: numb
     mx *= TOP_SPEED / total;
     my *= TOP_SPEED / total;
   }
+  const { x, y } = body;
   moveBody(world, body, mx * dt, my * dt, wish > 1e-6);
+  if (wish > 1e-6) slipPast(world, body, x, y, wx, wy);
   const keep = 1 - Math.min(1, 6 * dt);
   body.vx *= keep;
   body.vy *= keep;

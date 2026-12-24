@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { World } from '../src/index.ts';
 import { decoy, house, kinds, put, run, walk, worldOf } from './helpers.ts';
 
 const ways: [name: string, mx: number, my: number][] = [
@@ -40,16 +41,17 @@ describe('pushing', () => {
     expect(d.x - x).toBeCloseTo(p.speed / 2, 1);
   });
 
-  describe('a sofa, seen from above with its long side across the way', () => {
+  describe('something long, seen from above with its long side across the way', () => {
+    const longAt = (w: World, x: number, y: number) => Object.assign(decoy(w, 'sofa', x, y, { turn: Math.PI / 2 }), { hy: 0.95 });
     /** Pushes upwards at `offset` metres from the middle and returns how far each end and the middle went. */
     const pushAt = (offset: number, seconds = 0.7) => {
       const w = worldOf();
-      const sofa = decoy(w, 'sofa', 6, 5, { turn: Math.PI / 2 });
-      const p = put(w, 'pouf', 6 + offset, 5 + sofa.hx + 0.31, { turn: -Math.PI / 2 });
+      const long = longAt(w, 6, 5);
+      const p = put(w, 'pouf', 6 + offset, 5 + long.hx + 0.31, { turn: -Math.PI / 2 });
       run(w, seconds, walk(p, 0, -1));
       // The long axis lies along (uy, -ux), which starts out pointing right.
-      const end = (side: number) => ({ x: sofa.x + side * sofa.uy * sofa.hy, y: sofa.y - side * sofa.ux * sofa.hy });
-      return { sofa, left: 5 - end(-1).y, middle: 5 - sofa.y, right: 5 - end(1).y, turned: Math.atan2(-sofa.ux, sofa.uy) };
+      const end = (side: number) => ({ x: long.x + side * long.uy * long.hy, y: long.y - side * long.ux * long.hy });
+      return { left: 5 - end(-1).y, middle: 5 - long.y, right: 5 - end(1).y, turned: Math.atan2(-long.ux, long.uy) };
     };
 
     it('goes along whole when pushed in the middle', () => {
@@ -84,10 +86,10 @@ describe('pushing', () => {
 
     it('does not turn into a wall', () => {
       const w = worldOf();
-      const sofa = decoy(w, 'sofa', 6, 0.58, { turn: Math.PI / 2 });
-      const p = put(w, 'pouf', 5.2, 0.58 + sofa.hx + 0.31, { turn: -Math.PI / 2 });
+      const long = longAt(w, 6, 0.58);
+      const p = put(w, 'pouf', 5.2, 0.58 + long.hx + 0.31, { turn: -Math.PI / 2 });
       run(w, 2, walk(p, 0, -1));
-      expect(sofa.y - sofa.hx * Math.abs(sofa.uy) - sofa.hy * Math.abs(sofa.ux)).toBeGreaterThan(0.09);
+      expect(long.y - long.hx * Math.abs(long.uy) - long.hy * Math.abs(long.ux)).toBeGreaterThan(0.09);
     });
   });
 
