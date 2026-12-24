@@ -18,6 +18,8 @@ export interface PushState {
 }
 
 const sameLevel = (a: Body, b: Body) => a.z < b.z + b.height && b.z < a.z + a.height;
+/** Two bodies that are farther apart than this at the beginning of a tick, metres, are not shoved against each other in it. */
+const MOST_SHOVED = 1.5;
 /** Something can be beneath whatever is taller by this much, metres. */
 const HEADROOM = 0.1;
 export const fitsBeneath = (low: { height: number }, high: { height: number }) => high.height > low.height + HEADROOM;
@@ -37,18 +39,22 @@ export const isUnder = (body: Body, cover: Body) => isBeneath(body, cover) && co
 export function pushBodies(world: World, state: PushState) {
   const { bodies } = world;
   const radii = bodies.map(outerRadius);
+  const near: [a: Body, b: Body, reach: number][] = [];
+  for (let i = 0; i < bodies.length; i++) {
+    const a = bodies[i]!;
+    for (let j = i + 1; j < bodies.length; j++) {
+      const b = bodies[j]!;
+      const reach = radii[i]! + radii[j]!;
+      if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (reach + MOST_SHOVED) ** 2) near.push([a, b, reach]);
+    }
+  }
   let isDone = false;
   for (let round = 0; round < 3 && !isDone; round++) {
     isDone = true;
-    for (let i = 0; i < bodies.length; i++) {
-      const a = bodies[i]!;
-      for (let j = i + 1; j < bodies.length; j++) {
-        const b = bodies[j]!;
-        const reach = radii[i]! + radii[j]!;
-        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= reach * reach || a.fall || b.fall || !sameLevel(a, b)) continue;
-        if (state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost' || isBeneath(a, b) || isBeneath(b, a)) continue;
-        if (pushPair(world, a, b, state)) isDone = false;
-      }
+    for (const [a, b, reach] of near) {
+      if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= reach * reach || a.fall || b.fall || !sameLevel(a, b)) continue;
+      if (state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost' || isBeneath(a, b) || isBeneath(b, a)) continue;
+      if (pushPair(world, a, b, state)) isDone = false;
     }
   }
 }

@@ -2,7 +2,7 @@ import { toTicks } from './actions.ts';
 import { length } from './math.ts';
 import type { Body, Intent, World } from './model.ts';
 import { reachableMover, shutPanel } from './movers.ts';
-import { findPath } from './paths.ts';
+import { findPath, prepareWays } from './paths.ts';
 import { fitsBeneath } from './push.ts';
 import { nextRandom, seedRandom, type RandomState } from './random.ts';
 import type { Rules } from './rules.ts';
@@ -108,6 +108,12 @@ export class Computer {
     this.reaction = this.between(REACTION);
     // Not all of them look around in the same tick.
     this.looksAt = Math.floor(this.between([0, 8]));
+  }
+
+  /** To be called before a match in which computers play, so that nobody has to wait for them in the middle of it. */
+  static prepare(world: World) {
+    prepareWays(world, ROOM);
+    prepareWays(world);
   }
 
   private between = ([least, most]: Range) => least + nextRandom(this.random) * (most - least);

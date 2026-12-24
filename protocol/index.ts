@@ -5,7 +5,7 @@ import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
 export const PROTOCOL = 5;
-export const CORE_VERSION = '0.5.0';
+export const CORE_VERSION = '0.5.1';
 
 export const LIMITS = {
   messageBytes: 4096,

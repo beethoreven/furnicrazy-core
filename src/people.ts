@@ -4,10 +4,11 @@ import { moveUnderOwnPower } from './ground.ts';
 import { length, rotate } from './math.ts';
 import type { Body, Npc, World } from './model.ts';
 import { panelOf } from './movers.ts';
+import { solidsAround } from './near.ts';
 import { findPath } from './paths.ts';
 import { nextRandom } from './random.ts';
 import { brain, reaction, type BrainContext, type Rules } from './rules.ts';
-import { contact, distanceTo } from './shapes.ts';
+import { contact, distanceTo, outerRadius } from './shapes.ts';
 import { bodyKey, canSee, outlineOf, type Blocker } from './sight.ts';
 import { sameStorey, storeyOf } from './storeys.ts';
 
@@ -57,8 +58,9 @@ export function noticeTouches(world: World, rules: Rules) {
     if (!person.npc) continue;
     const triggers = rules.mode.triggers.filter((t) => t.npc === person.kind);
     if (triggers.length === 0) continue;
+    const around = { ...person, r: person.r + TOUCH };
     for (const body of world.bodies) {
-      if (!body.actor || Math.abs(body.z - person.z) > 0.3 || !contact({ ...person, r: person.r + TOUCH }, body)) continue;
+      if (!body.actor || Math.abs(body.z - person.z) > 0.3 || gap(body, person) > outerRadius(around) + outerRadius(body) || !contact(around, body)) continue;
       const pair = `${body.id}:${person.id}`;
       now.push(pair);
       if (world.touching.includes(pair)) continue;
@@ -93,7 +95,7 @@ export const wander = brain({
     moveUnderOwnPower(world, trial, npc.wayX * body.speed, npc.wayY * body.speed);
     const gained = (trial.x - body.x) * npc.wayX + (trial.y - body.y) * npc.wayY;
     if (trial.fall || trial.z !== body.z || gained < (0.3 * body.speed) / world.hz) return turnAround(world, npc);
-    moveUnderOwnPower(world, body, npc.wayX * body.speed, npc.wayY * body.speed);
+    Object.assign(body, trial, { npc });
   },
 });
 function turnAround(world: World, npc: Npc) {
@@ -329,7 +331,7 @@ function runAfter(context: BrainContext, target: Body, { sight, eye, repath }: H
     // Not over an edge, and not against something low that can be seen over.
     if (!trial.fall && length(trial.x - x, trial.y - y) > (0.3 * body.speed) / world.hz) {
       npc.path = [];
-      moveUnderOwnPower(world, body, wx, wy);
+      Object.assign(body, trial, { npc });
       return true;
     }
   }
@@ -373,7 +375,8 @@ function farFromSource(world: World, source: number | null, target: Body, distan
 function sees(world: World, person: Body, target: Body, range: number, eyeHeight: number) {
   if (!sameStorey(world, person.z, target.z)) return false;
   const storey = storeyOf(world.storeys, person.z);
-  const fixed = world.solids.filter((s) => s.blocksSight && s.storey === storey).map((s): Blocker => ({ ...s, key: s.id }));
+  const near = solidsAround(world, person.x, person.y, range);
+  const fixed = near.filter((s) => s.blocksSight && s.storey === storey).map((s): Blocker => ({ ...s, key: s.id }));
   const loose = world.bodies.filter((b) => b !== person && !b.npc && sameStorey(world, b.z, person.z)).map(outlineOf);
   const eye = { x: person.x, y: person.y, z: person.z + eyeHeight };
   return canSee(eye, range, { ...outlineOf(target), key: bodyKey(target.id) }, [...fixed, ...loose]);

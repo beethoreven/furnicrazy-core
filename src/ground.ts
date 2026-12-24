@@ -1,5 +1,6 @@
 import { clamp, length, rotate } from './math.ts';
 import type { Body, Solid, World } from './model.ts';
+import { solidsAround } from './near.ts';
 import { contact, covers, extent, isAround, nearestInside, outerRadius } from './shapes.ts';
 
 const TOLERANCE = 1e-3;
@@ -11,7 +12,7 @@ export const TOP_SPEED = 10;
 
 function solidsNear(world: World, body: Body, reach: number) {
   const radius = outerRadius(body) + reach;
-  return world.solids.filter((s) => s.blocksMove && isAround(s, body.x, body.y, radius));
+  return solidsAround(world, body.x, body.y, radius).filter((s) => s.blocksMove && isAround(s, body.x, body.y, radius));
 }
 
 /** A surface whose underside is higher than this above the feet is a ceiling, however high somebody can step. */

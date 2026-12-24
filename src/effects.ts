@@ -3,6 +3,7 @@ import { toTicks } from './actions.ts';
 import { length, rotate } from './math.ts';
 import type { Body, World } from './model.ts';
 import { slide } from './movers.ts';
+import { solidsAround } from './near.ts';
 import { isUnder } from './push.ts';
 import { effect, ending, type EffectContext } from './rules.ts';
 import { contact, distanceTo, type Placed } from './shapes.ts';
@@ -67,7 +68,7 @@ function openLine(world: World, a: Body, b: Body) {
   const l = length(dx, dy) || 1;
   const line: Placed = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ux: dx / l, uy: dy / l, hx: l / 2, hy: 0, r: 0.01 };
   const z = Math.max(a.z, b.z) + 0.3;
-  return !world.solids.some((s) => s.blocksMove && s.top > z && s.bottom < z && contact(line, s));
+  return !solidsAround(world, line.x, line.y, line.hx + line.r).some((s) => s.blocksMove && s.top > z && s.bottom < z && contact(line, s));
 }
 
 /** Strikes everything in an area. */

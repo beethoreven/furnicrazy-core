@@ -1,11 +1,12 @@
 import { clamp } from './math.ts';
 import type { Body, Mover, Solid, World } from './model.ts';
+import { solidById } from './near.ts';
 import { contact, distanceTo, type Placed } from './shapes.ts';
 
 /** How close a body must be to the closed panel to slide it. */
 const REACH = 0.8;
 
-export const panelOf = (world: World, mover: Mover): Solid => world.solids.find((s) => s.id === mover.id)!;
+export const panelOf = (world: World, mover: Mover): Solid => solidById(world, mover.id);
 /** The panel as it is when shut, wherever it is now. */
 export const shutPanel = (world: World, mover: Mover): Solid => ({ ...panelOf(world, mover), x: mover.homeX, y: mover.homeY });
 

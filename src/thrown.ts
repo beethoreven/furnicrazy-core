@@ -1,6 +1,7 @@
 import { strike } from './effects.ts';
 import { length } from './math.ts';
 import type { Thrown, World } from './model.ts';
+import { solidsAround } from './near.ts';
 import { contact, covers, type Placed } from './shapes.ts';
 
 /** How far above the floor things fly, metres: over a low table, but not over a counter. */
@@ -23,7 +24,7 @@ function fly(world: World, t: Thrown) {
   while (step > 1e-9) {
     const far = Math.min(SUBSTEP, step);
     const next: Placed = { x: t.x + ux * far, y: t.y + uy * far, ux, uy, hx: 0, hy: 0, r: t.r };
-    if (world.solids.some((s) => s.blocksMove && s.bottom < height && s.top > height && contact(next, s))) return land(world, t);
+    if (solidsAround(world, next.x, next.y, next.r).some((s) => s.blocksMove && s.bottom < height && s.top > height && contact(next, s))) return land(world, t);
     [t.x, t.y] = [next.x, next.y];
     t.left -= far;
     step -= far;
@@ -38,7 +39,9 @@ function fly(world: World, t: Thrown) {
 /** Comes down on whatever is highest below it. */
 function land(world: World, t: Thrown) {
   t.left = 0;
-  const below = world.solids.filter((s) => s.stand && s.top <= t.z + FLIGHT_HEIGHT && covers(s, t.x, t.y)).map((s) => s.top);
+  const below = solidsAround(world, t.x, t.y, 0)
+    .filter((s) => s.stand && s.top <= t.z + FLIGHT_HEIGHT && covers(s, t.x, t.y))
+    .map((s) => s.top);
   if (below.length > 0) t.z = Math.max(...below);
   else t.stays = 0;
 }

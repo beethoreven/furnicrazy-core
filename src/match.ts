@@ -3,6 +3,7 @@ import { rotate, toCentimetre } from './math.ts';
 import type { Actor, Body, Kind, World } from './model.ts';
 import { nextRandom, seedRandom, type RandomState } from './random.ts';
 import { ContentError, type Rules } from './rules.ts';
+import { prepareWays } from './paths.ts';
 import { makeNpc, nextBodyId } from './people.ts';
 import type { Rect, Scene, Zone } from './scene/compile.ts';
 import { sameStorey } from './storeys.ts';
@@ -114,6 +115,7 @@ export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKi
     const seats = placeAll(world, scene, rules, list, random);
     if (!seats) continue;
     addPeople(world, scene, rules, random);
+    if (rules.mode.people.length > 0) prepareWays(world);
     return { world, seats };
   }
   throw new ContentError([`"${scene.id}" has no room for ${picks.length} players`]);

@@ -1,6 +1,7 @@
-import type { Body, Kind, Mover, World } from './model.ts';
+import type { Body, Kind, Mover, Solid, World } from './model.ts';
 import { facingToStep, stepToFacing, toCentimetre } from './math.ts';
 import { shutPanel } from './movers.ts';
+import { solidsAround } from './near.ts';
 import type { Rules } from './rules.ts';
 import { storeyOf } from './storeys.ts';
 import { distanceTo, outerRadius, type Placed } from './shapes.ts';
@@ -121,6 +122,14 @@ function blindTarget(world: World, rules: Rules, viewer: Body): Mover | null {
   return world.movers.find((m) => m.id === running.target) ?? null;
 }
 
+const known = new WeakMap<Solid, Blocker>();
+/** The same one every time, except for what has been slid since. */
+function blockerOf(solid: Solid): Blocker {
+  let blocker = known.get(solid);
+  if (!blocker || blocker.x !== solid.x || blocker.y !== solid.y) known.set(solid, (blocker = { ...solid, key: solid.id }));
+  return blocker;
+}
+
 /** Everything that can block this viewer's sight, nearest first. `outlines` are those of the other bodies on the storey that are close enough. */
 export function blockersFor(world: World, rules: Rules, viewer: Body, eye: Eye, outlines: Blocker[]): Blocker[] {
   const range = rules.kinds[viewer.kind]!.sight;
@@ -128,11 +137,12 @@ export function blockersFor(world: World, rules: Rules, viewer: Body, eye: Eye, 
   // Floors keep storeys apart: nothing is seen, or in the way, on any but one's own.
   const storey = storeyOf(world.storeys, viewer.z);
   const near: { b: Blocker; d: number }[] = [];
-  for (const s of world.solids) {
+  // Whatever is farther away than anything that can be seen hides nothing.
+  for (const s of solidsAround(world, eye.x, eye.y, range)) {
     if (!s.blocksSight || s.storey !== storey) continue;
     const solid = blind?.id === s.id ? shutPanel(world, blind) : s;
     const d = distanceTo(solid, eye.x, eye.y);
-    if (d < range + outerRadius(solid)) near.push({ b: { ...solid, key: s.id }, d });
+    if (d <= range) near.push({ b: solid === s ? blockerOf(s) : { ...solid, key: s.id }, d });
   }
   for (const b of outlines) near.push({ b, d: distanceTo(b, eye.x, eye.y) });
   return near.sort((p, q) => p.d - q.d || p.b.x - q.b.x || p.b.y - q.b.y).map(({ b }) => b);

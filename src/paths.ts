@@ -69,6 +69,11 @@ function around({ columns, rows }: Pick<Net, 'columns' | 'rows'>, s: Placed, rea
   }
 }
 
+/** Works out beforehand where one can walk. Otherwise the first who looks for a way holds everybody up in the middle of a match. */
+export function prepareWays(world: World, clearance = CLEARANCE) {
+  netOf(world, clearance);
+}
+
 type Point = { x: number; y: number; z: number };
 const WAYS = [
   [1, 0],
