@@ -1,10 +1,12 @@
 import { fridge } from './furniture/fridge.ts';
 import { pouf } from './furniture/pouf.ts';
+import { robot_vacuum } from './furniture/robot_vacuum.ts';
 import { sofa } from './furniture/sofa.ts';
 import { vacuum } from './furniture/vacuum.ts';
 import { washer } from './furniture/washer.ts';
 import { adult } from './npc/adult.ts';
 import { baby } from './npc/baby.ts';
+import { breeds } from './npc/dogs.ts';
 import { altar } from './objects/altar.ts';
 import { bathtub } from './objects/bathtub.ts';
 import { bed_double } from './objects/bed_double.ts';
@@ -40,8 +42,8 @@ import { washstand } from './objects/washstand.ts';
 import { well } from './objects/well.ts';
 import type { FixedObject, Furniture, Person } from './types.ts';
 
-export const allFurniture: Furniture[] = [vacuum, sofa, fridge, pouf, washer];
-export const allNpcs: Person[] = [baby, adult];
+export const allFurniture: Furniture[] = [vacuum, sofa, fridge, pouf, washer, robot_vacuum];
+export const allNpcs: Person[] = [baby, adult, ...breeds];
 /** In the order an editor lists them: for every room, living rooms, kitchens, bedrooms, baths, outdoors. */
 export const allObjects: FixedObject[] = [
   sliding_door,

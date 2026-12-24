@@ -4,8 +4,8 @@ import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 4;
-export const CORE_VERSION = '0.4.0';
+export const PROTOCOL = 5;
+export const CORE_VERSION = '0.5.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -67,7 +67,7 @@ export interface LobbyPlayer {
   host: boolean;
   here: boolean;
 }
-/** `id` belongs to one viewer and is replaced once the thing has been out of that viewer's sight. */
+/** Furniture, people and things that were thrown. `id` belongs to one viewer and is replaced once the thing has been out of that viewer's sight. */
 export interface WireBody {
   id: number;
   kind: string;

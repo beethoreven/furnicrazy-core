@@ -3,7 +3,9 @@ import {
   allFloors,
   allFurniture,
   allHouses,
-  allModes,
+  classic,
+  extras,
+  modeWith,
   allObjects,
   allWallLooks,
   ANY,
@@ -98,7 +100,7 @@ describe('every house', () => {
 
   it('holds a full match with nearly all of its decoys, and leaves most of the floor free', () => {
     const eight = Array.from({ length: 8 }, (_, i) => kinds[i % kinds.length]!);
-    for (const { rules } of allModes) {
+    for (const rules of [classic, modeWith(extras.map((e) => e.id))]) {
       for (const { scene: file } of houses) {
         const house = scene(file);
         const { world } = createMatch(house, makeRules(rules, {}), eight, kinds, 4);

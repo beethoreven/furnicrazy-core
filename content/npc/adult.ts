@@ -50,14 +50,49 @@ export const adult: Person = {
       },
       { shape: { kind: 'box', size: [0.16, 0.12, 0.32], r: 0.055 }, at: [0.12, 0, 0.06], paint: 'slipper', joint: 'legL', mirrorX: 'legR' },
     ],
-    motions: { move: { clip: 'run' }, strike: { clip: 'strike' }, gloat: { clip: 'gloat' }, puzzled: { clip: 'look-around' } },
+    motions: {
+      move: { clip: 'run' },
+      chase: { clip: 'furious', mark: 'anger', sound: 'rush' },
+      strike: { clip: 'strike', mark: 'anger', sound: 'attack' },
+      gloat: { clip: 'gloat' },
+      search: { clip: 'furious', mark: 'anger' },
+      puzzled: { clip: 'look-around', mark: 'question' },
+      soothe: { clip: 'soothe', mark: 'heart', sound: 'hum', every: 1.6 },
+    },
   },
   speed: 3.8,
   person: {
     contact: 'ghost',
-    brain: { use: 'catcher', with: { escape: 3, sight: 9, eye: 1.55, reach: 0.75, strike: 0.45, puzzled: 1.8, repath: 0.4 } },
+    hurries: ['chase', 'strike'],
+    brain: {
+      use: 'catcher',
+      with: { escape: 3, sight: 9, eye: 1.55, reach: 0.75, strike: 0.45, gloat: 0.8, puzzled: 1.8, soothe: 3, calm: 0.6, repath: 0.4 },
+    },
   },
   clips: {
+    // Trembles with rage, on top of running.
+    furious: {
+      clock: 'time',
+      tracks: [
+        { on: 'head', ch: 'rz', wave: { amp: 7, per: 0.13 } },
+        { on: 'torso', ch: 'rx', wave: { amp: 3, per: 0.2, bias: 8 } },
+        { on: 'armL', ch: 'rz', wave: { amp: 6, per: 0.16, bias: 16 } },
+        { on: 'armR', ch: 'rz', wave: { amp: 6, per: 0.16, bias: -16 } },
+      ],
+    },
+    // Bends down and pats.
+    soothe: {
+      clock: 'time',
+      tracks: [
+        { on: 'root', ch: 'y', keys: [[0, 0], [0.4, -0.16, 'inOut']] },
+        { on: 'torso', ch: 'rx', keys: [[0, 0], [0.4, 38, 'inOut']] },
+        { on: 'torso', ch: 'rz', wave: { amp: 5, per: 1.6 } },
+        { on: 'head', ch: 'rz', wave: { amp: 9, per: 1.6, phase: 0.1 } },
+        { on: 'armL', ch: 'rx', keys: [[0, 0], [0.4, -48, 'inOut']] },
+        { on: 'armR', ch: 'rx', keys: [[0, 0], [0.4, -52, 'inOut']] },
+        { on: 'armR', ch: 'rx', wave: { amp: 16, per: 0.55 } },
+      ],
+    }, // prettier-ignore
     strike: {
       clock: 'time',
       tracks: [

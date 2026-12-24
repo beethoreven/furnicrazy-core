@@ -1,6 +1,6 @@
 import { ANY, houses, practiceHouse } from './houses.ts';
 import type { Mode } from '../src/model.ts';
-import { allModes, classic, modeById } from './modes.ts';
+import { classic, extras, modeWith } from './modes.ts';
 
 /** What the host of a room may change. The form in the lobby and the check on the server are both made from this list. */
 export interface RoomSetting {
@@ -8,22 +8,31 @@ export interface RoomSetting {
   name: string;
   options: { value: string; name: string; about?: string }[];
   usual: string;
+  /** Switches something on that is played on top of the basic rules. */
+  isExtra?: true;
 }
 export type SettingValue = string;
 
 /** Chosen for whatever the players of a room brought themselves: a house, or tuned numbers. */
 export const OWN = 'own';
+export const ON = 'on';
+export const OFF = 'off';
 
 const lengthInWords = (seconds: number) => (seconds === 0 ? '不限' : seconds < 120 ? `${seconds} 秒` : `${seconds / 60} 分鐘`);
 const DECOYS: Record<string, number> = { few: 0.6, usual: 1, many: 1.7 };
 
 export const roomSettings: RoomSetting[] = [
-  {
-    id: 'mode',
-    name: '玩法',
-    usual: allModes[0]!.rules.id,
-    options: allModes.map((m) => ({ value: m.rules.id, name: m.name, about: m.about })),
-  },
+  // Every extra is a switch of its own, so any number of them can be on.
+  ...extras.map((e): RoomSetting => ({
+    id: e.id,
+    name: e.name,
+    usual: OFF,
+    options: [
+      { value: OFF, name: '關' },
+      { value: ON, name: '開', about: e.about },
+    ],
+    isExtra: true,
+  })),
   {
     id: 'house',
     name: '房子',
@@ -62,7 +71,7 @@ export const practiceSettings = (): Record<string, SettingValue> => ({ ...usualS
 
 /** The mode of a match as the room has set it up. */
 export function modeFor(settings: Record<string, SettingValue>): Mode {
-  const mode = modeById(String(settings.mode));
+  const mode = modeWith(extras.map((e) => e.id).filter((id) => settings[id] === ON));
   const seconds = settings.seconds === undefined ? mode.seconds : Number(settings.seconds) || null;
   return { ...mode, decoys: mode.decoys * (DECOYS[settings.decoys ?? 'usual'] ?? 1), seconds };
 }

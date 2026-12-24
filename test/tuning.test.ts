@@ -18,6 +18,7 @@ import {
   SHARED,
   ADULT,
   BABY,
+  DOG,
   tuningOwners,
   withNames,
 } from '../content/index.ts';
@@ -59,7 +60,7 @@ describe('dials', () => {
           const moved = now.filter((d, i) => d.key !== key && Math.abs(d.value - usual[i]!.value) > 1e-3).map((d) => d.key);
           expect(now.length, `${owner}.${key}`).toBe(usual.length);
           expect(moved, `${owner}.${key}`).toEqual([]);
-          expect(() => makeRules(modeById('babies'), numbers)).not.toThrow();
+          expect(() => makeRules(modeById('classic+babies+pets'), numbers)).not.toThrow();
         }
       }
     }
@@ -153,8 +154,8 @@ describe('the numbers mean what they say', () => {
     const w = longRoom();
     const me = put(w, 'vacuum', 5, 5, { hidden: false });
     const other = decoy(w, 'pouf', 9, 5);
-    const by = alone({ vacuum: { 'attack.suck.range': 6, 'attack.suck.pull': 2, 'attack.active.seconds': 2 } });
-    run(w, 1.4, press(me, 'attack'), by);
+    const by = alone({ vacuum: { 'skill.suck.range': 6, 'skill.suck.pull': 2, 'skill.vacuuming.seconds': 2 } });
+    run(w, 1.4, press(me, 'skill'), by);
     const before = other.x;
     run(w, 0.5, undefined, by);
     expect((before - other.x) / 0.5).toBeCloseTo(2, 1);
@@ -208,11 +209,29 @@ describe('numbers that have been out in the world', () => {
   /** What every number was when it first appeared. */
   const first = JSON.parse(readFileSync(new URL('first_values.json', import.meta.url), 'utf8')) as Numbers;
 
+  /** Every key that has ever been published. New ones are added when they are released, and none is ever taken out. */
+  const ever = JSON.parse(readFileSync(new URL('ever_published.json', import.meta.url), 'utf8')) as Record<string, string[]>;
+
   it('are still understood under the names they had then', () => {
-    // A key that disappears belongs into RENAMED, or whoever has published, kept or shared it loses it.
-    for (const [owner, values] of Object.entries(first)) {
-      expect(Object.keys(known({ [owner]: values })[owner] ?? {}).length, owner).toBe(Object.keys(values).length);
+    // A key that disappears belongs into RENAMED, or whoever has published, kept or shared it gets an error.
+    for (const [owner, keys] of Object.entries(ever)) {
+      for (const key of keys) {
+        const said = readTuning(file({ [owner]: { [key]: 1 } })).issues.filter((i) => i.includes('unknown'));
+        expect(said, `${owner}.${key}`).toEqual([]);
+      }
     }
+    for (const owner of tuningOwners()) for (const { key } of dialsOf(owner)) expect(ever[owner], `${owner}.${key}`).toContain(key);
+  });
+
+  it('go along with a move that has become another one, and are passed over where a move is gone', () => {
+    const old = {
+      vacuum: { 'attack.suck.range': 3, 'skill.hit.damage': 9, speed: 2 },
+      pouf: { 'skill.active.seconds': 0.7 },
+      washer: { 'skill.hit.range': 2, 'skill.hit.damage': 5 },
+    };
+    expect(known(old)).toEqual({ vacuum: { 'skill.suck.range': 3, speed: 2 }, pouf: { 'skill.air.seconds': 0.7 }, washer: { 'skill.throw.damage': 5 } });
+    expect(readTuning(file(old)).issues).toEqual([]);
+    expect(readPublished(file(old))).toMatchObject({ skipped: [] });
   });
 
   it('keep their first values in the files, for a change belongs into tuning.json', () => {
@@ -221,7 +240,7 @@ describe('numbers that have been out in the world', () => {
       const now = Object.fromEntries(dialsOf(owner).map((d) => [d.key, d.value]));
       expect(now, `${owner}: numbers of a finished piece; new ones are added to test/first_values.json`).toEqual(values);
     }
-    expect(Object.keys(first).toSorted()).toEqual([SHARED, ...readyFurniture(), ADULT, BABY].toSorted());
+    expect(Object.keys(first).toSorted()).toEqual([SHARED, ...readyFurniture(), ADULT, BABY, DOG].toSorted());
   });
 
   it('move to their new names', () => {
@@ -255,7 +274,7 @@ describe('in a match', () => {
     const farthest = (end: 'least' | 'most') =>
       Object.fromEntries(tuningOwners().map((owner) => [owner, Object.fromEntries(dialsOf(owner).map((d) => [d.key, d[end]]))]));
     for (const numbers of [farthest('least'), farthest('most')]) {
-      const { mode } = endlessRules(modeById('babies'));
+      const { mode } = endlessRules(modeById('classic+babies+pets'));
       const extreme = makeRules(mode, numbers);
       const { world } = createMatch(house, extreme, kinds, kinds, 3);
       for (const b of world.bodies) if (b.actor) b.actor.hp = 1e9;

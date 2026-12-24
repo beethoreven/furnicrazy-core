@@ -31,9 +31,11 @@ export interface Model {
   motions?: Record<string, MotionRef>;
 }
 export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'back' | 'hold';
-export type Channel = 'x' | 'y' | 'z' | 'rx' | 'ry' | 'rz' | 'squash' | 'scale';
+/** `long` stretches a joint to the front, from its pivot on. */
+export type Channel = 'x' | 'y' | 'z' | 'rx' | 'ry' | 'rz' | 'squash' | 'scale' | 'long';
 export type Track =
-  | { on: string; ch: Channel; keys: readonly (readonly [at: number, value: number, ease?: Ease])[] }
+  /** With `of`, values are shares of how far the attack goes beyond the body, so that the picture keeps to numbers that were tuned. */
+  | { on: string; ch: Channel; of?: 'reach'; keys: readonly (readonly [at: number, value: number, ease?: Ease])[] }
   | { on: string; ch: Channel; wave: { amp: number; per: number; phase?: number; abs?: boolean; bias?: number } };
 /** `action` runs on phases (0-1 the first, 1-2 the second, ...), `stride` on metres walked, `time` on seconds. */
 export interface Clip {
@@ -43,6 +45,11 @@ export interface Clip {
 export interface MotionRef {
   clip: string;
   amp?: number;
+  /** Name of a mark that hovers above meanwhile. */
+  mark?: string;
+  /** Name of a sound that it begins with, and seconds after which that is heard again. */
+  sound?: string;
+  every?: number;
 }
 
 export interface Character {
@@ -55,8 +62,8 @@ export interface Character {
 }
 /** Somebody who lives in the house, complete in one file. */
 export interface Person extends Character {
-  /** Metres per second. */
-  speed: number;
+  /** Metres per second; or, for whoever is to be slower or faster than furniture whatever that is tuned to, a share of its speed. */
+  speed: number | { share: number };
   person: NonNullable<Kind['npc']>;
 }
 /** The part of an action that a piece of furniture decides; the rest is the same for all. */

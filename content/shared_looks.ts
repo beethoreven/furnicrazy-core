@@ -147,7 +147,8 @@ export const sharedMotions: Record<string, MotionRef> = {
   rehide: { clip: 'drowsy' },
   hit: { clip: 'jolt' },
   land: { clip: 'thud' },
-  stunned: { clip: 'dizzy' },
+  stunned: { clip: 'dizzy', mark: 'stars' },
+  dizzy: { clip: 'dizzy', mark: 'stars' },
 };
 
 /** What is left of a player's furniture. White, so that it can take the colour of what broke. */
@@ -169,18 +170,4 @@ export const shards: Model = {
     rot: [0, turn, 6] as const,
     paint: 'piece',
   })),
-};
-
-/** Little stars that circle above anyone who is dizzy. */
-export const stars: Model = {
-  colours: { a: '#ffd166', b: '#fff3dc' },
-  parts: [0, 1, 2, 3].map((i) => {
-    const a = (i * Math.PI) / 2;
-    return {
-      shape: { kind: 'box' as const, size: [0.09, 0.03, 0.09] as const, r: 0.012 },
-      at: [Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3] as const,
-      rot: [0, 45 + i * 20, 0] as const,
-      paint: i % 2 ? 'a' : 'b',
-    };
-  }),
 };

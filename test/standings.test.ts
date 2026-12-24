@@ -67,7 +67,7 @@ describe('points', () => {
 describe('a match', () => {
   it('lasts sixty seconds unless the host wants something else', () => {
     expect(modeFor(usualSettings()).seconds).toBe(60);
-    expect(modeFor({ ...usualSettings(), mode: 'babies' }).seconds).toBe(60);
+    expect(modeFor({ ...usualSettings(), babies: 'on', pets: 'on' }).seconds).toBe(60);
     expect(modeFor({ ...usualSettings(), seconds: '180' }).seconds).toBe(180);
     expect(modeFor({ ...usualSettings(), seconds: '0' }).seconds).toBeNull();
   });

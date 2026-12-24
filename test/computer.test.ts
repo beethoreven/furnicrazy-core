@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { classic, houses, makeRules, modeById, objectRules, readyFurniture } from '../content/index.ts';
-import { Computer, compileScene, createMatch, sceneSchema, step, withoutEnd, type Intent, type Temper, type World } from '../src/index.ts';
+import {
+  Computer,
+  compileScene,
+  createMatch,
+  makeBody,
+  makeNpc,
+  sceneSchema,
+  step,
+  withoutEnd,
+  type Body,
+  type Intent,
+  type Temper,
+  type World,
+} from '../src/index.ts';
 import { decoy, endlessRules, kinds, longHouse, put, room, worldOf } from './helpers.ts';
 
 const rules = endlessRules(classic);
@@ -146,5 +159,55 @@ describe('eight computers', () => {
       const left = world.bodies.filter((b) => b.actor).map((b) => walked.get(b.id)!);
       expect(left.filter((metres) => metres > 2).length, `${file.id}: ${left.map((m) => m.toFixed(1)).join(' ')}`).toBeGreaterThanOrEqual(left.length - 1);
     }
+  });
+});
+
+describe('a computer among babies and dogs', () => {
+  const all = endlessRules(modeById('classic+babies+pets'));
+  const add = (w: World, kind: string, x: number, y: number, state: string, target: Body | null = null) => {
+    const b = makeBody(all.kinds[kind]!, 900, x, y, 0, 'floor', [1, 0], null);
+    b.npc = makeNpc(w, b, { state, until: 1e9, target: target?.id ?? null });
+    w.bodies.push(b);
+    return b;
+  };
+  const go = (w: World, me: Body, computer: Computer, seconds: number, each: () => void = () => {}) => {
+    for (let i = 0; i < seconds * w.hz; i++) {
+      step(w, all, new Map(w.bodies.includes(me) ? [[me.id, computer.next(w, all, me)]] : []));
+      each();
+    }
+  };
+
+  it('runs from a dog that is after it, and mostly gets away', () => {
+    let safe = 0;
+    for (let seed = 0; seed < 10; seed++) {
+      const w = worldOf();
+      const me = put(w, 'pouf', 7, 5, { hidden: false });
+      add(w, 'shiba', 4, 5, 'chase', me);
+      go(w, me, new Computer(seed), 6);
+      if (w.bodies.includes(me)) safe++;
+    }
+    expect(safe).toBeGreaterThan(6);
+  });
+
+  it('stays where it is while it is hidden and a dog walks past', () => {
+    const w = worldOf();
+    const me = put(w, 'pouf', 6, 5);
+    const dog = add(w, 'husky', 3, 7.5, 'stroll');
+    dog.npc!.path = [10, 7.5, 0];
+    go(w, me, new Computer(2), 1.9);
+    expect([me.x, me.y, me.actor!.hidden]).toEqual([6, 5, true]);
+  });
+
+  it('walks around a baby', () => {
+    let touched = 0;
+    for (let seed = 0; seed < 12; seed++) {
+      const w = worldOf();
+      const me = put(w, 'pouf', 2, 5, { hidden: false });
+      const foe = put(w, 'sofa', 9, 5, { hidden: false, turn: Math.PI });
+      add(w, 'baby', 5.5, 5, 'sit');
+      go(w, me, new Computer(seed, { boldness: 1 }), 8, () => (touched += w.events.filter((e) => e.type === 'touch' && e.body === me.id).length));
+      expect(foe).toBeDefined();
+    }
+    expect(touched).toBeLessThan(4);
   });
 });

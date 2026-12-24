@@ -3,6 +3,7 @@ import { toTicks } from './actions.ts';
 import { length, rotate } from './math.ts';
 import type { Body, World } from './model.ts';
 import { slide } from './movers.ts';
+import { isUnder } from './push.ts';
 import { effect, ending, type EffectContext } from './rules.ts';
 import { contact, distanceTo, type Placed } from './shapes.ts';
 
@@ -10,7 +11,10 @@ const area = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cone'), range: z.number().positive(), cosine: z.number() }),
   z.strictObject({ kind: z.literal('around'), grow: z.number().nonnegative() }),
   z.strictObject({ kind: z.literal('sweep'), length: z.number().positive(), half: z.number().positive(), from: z.number(), to: z.number() }),
+  /** A bar that comes out of the front until it is `reach` long, over the length of the phase. */
+  z.strictObject({ kind: z.literal('thrust'), reach: z.number().positive(), half: z.number().positive() }),
 ]);
+export type Area = z.infer<typeof area>;
 const hitParams = z.strictObject({
   area,
   damage: z.number().nonnegative().default(0),
@@ -36,6 +40,26 @@ function sweptBars({ body, action, progress }: EffectContext, a: { length: numbe
   });
 }
 
+/** The bar of a thrust as far as it is out, from the middle of the body on so that nothing right in front is missed. */
+function thrustBar({ body, action, progress }: EffectContext, { reach, half }: { reach: number; half: number }): Placed {
+  const long = body.hx + reach * progress;
+  return { x: body.x + (action.dx * long) / 2, y: body.y + (action.dy * long) / 2, ux: action.dx, uy: action.dy, hx: long / 2, hy: half, r: 0 };
+}
+
+export interface Blow {
+  by: number;
+  damage: number;
+  knock: number;
+  cause: string;
+}
+/** What a hit does to `target`, coming from the direction (dx, dy). Decoys are shoved like anybody else but take no damage. */
+export function strike(world: World, target: Body, dx: number, dy: number, { by, damage, knock, cause }: Blow) {
+  target.hitTick = world.tick;
+  target.vx += (dx * knock) / target.mass;
+  target.vy += (dy * knock) / target.mass;
+  if (target.actor && damage > 0) world.damage.push({ to: target.id, by, amount: damage, cause });
+}
+
 /** Nothing solid stands between the two. */
 function openLine(world: World, a: Body, b: Body) {
   const dx = b.x - a.x;
@@ -46,13 +70,13 @@ function openLine(world: World, a: Body, b: Body) {
   return !world.solids.some((s) => s.blocksMove && s.top > z && s.bottom < z && contact(line, s));
 }
 
-/** Strikes everything in an area. Decoys are shoved like anybody else but take no damage. */
+/** Strikes everything in an area. */
 export const attackHit = effect({
   name: 'attack.hit',
   params: hitParams,
   run(context, p) {
     const { world, body, action } = context;
-    const bars = p.area.kind === 'sweep' ? sweptBars(context, p.area) : [];
+    const bars = p.area.kind === 'sweep' ? sweptBars(context, p.area) : p.area.kind === 'thrust' ? [thrustBar(context, p.area)] : [];
     for (const target of world.bodies) {
       if (target === body || target.npc || target.z - body.z > p.reachUp || body.z - target.z > p.reachDown) continue;
       const l = length(target.x - body.x, target.y - body.y) || 1;
@@ -60,18 +84,85 @@ export const attackHit = effect({
       const dy = (target.y - body.y) / l;
       if (p.area.kind === 'cone' && (distanceTo(target, body.x, body.y) > p.area.range || dx * action.dx + dy * action.dy < p.area.cosine)) continue;
       if (p.area.kind === 'around' && !contact({ ...body, r: body.r + p.area.grow }, target)) continue;
-      if (p.area.kind === 'sweep' && !bars.some((bar) => contact(bar, target))) continue;
+      if ((p.area.kind === 'sweep' || p.area.kind === 'thrust') && !bars.some((bar) => contact(bar, target))) continue;
       if (!openLine(world, body, target)) continue;
 
       target.vx -= (dx * p.pull) / target.mass / world.hz;
       target.vy -= (dy * p.pull) / target.mass / world.hz;
       if ((p.damage === 0 && p.knock === 0) || world.tick < (action.hits[target.id] ?? 0)) continue;
       action.hits[target.id] = p.again ? world.tick + toTicks(world, p.again) : Number.MAX_SAFE_INTEGER; // Infinity would not survive JSON
-      target.hitTick = world.tick;
-      target.vx += (dx * p.knock) / target.mass;
-      target.vy += (dy * p.knock) / target.mass;
-      if (target.actor && p.damage > 0) world.damage.push({ to: target.id, by: body.id, amount: p.damage, cause: p.cause });
+      strike(world, target, dx, dy, { ...p, by: body.id });
     }
+  },
+});
+
+const throwParams = z.strictObject({
+  /** What is thrown, one after another and then from the beginning. */
+  looks: z.array(z.string()).nonempty(),
+  count: z.number().int().positive(),
+  /** Metres that each one flies, and how fast. */
+  far: z.number().positive(),
+  speed: z.number().positive(),
+  /** Radians between the outermost two. */
+  spread: z.number().nonnegative(),
+  /** Half the width of one, metres. */
+  size: z.number().positive(),
+  /** Seconds for which they lie on the floor. */
+  stays: z.number().nonnegative(),
+  damage: z.number().nonnegative().default(0),
+  knock: z.number().default(0),
+  reachUp: z.number().default(0.25),
+  reachDown: z.number().default(0.25),
+  cause: z.string().default('beaten'),
+});
+export type ThrowParams = z.infer<typeof throwParams>;
+
+/** Directions of all that are thrown, in radians to the side of straight ahead: the middle first, then farther and farther out. */
+export const directionsOf = ({ count, spread }: { count: number; spread: number }) =>
+  Array.from({ length: count }, (_, i) => (count < 2 ? 0 : i / (count - 1) - 0.5) * spread).sort((a, b) => Math.abs(a) - Math.abs(b) || b - a);
+
+/** Throws things one after another over the length of the phase. From then on they fly by themselves. */
+export const attackThrow = effect({
+  name: 'attack.throw',
+  params: throwParams,
+  run({ world, body, action, progress }, p) {
+    const share = progress / (action.ticks + 1);
+    const thrownBy = (at: number) => Math.min(p.count, Math.ceil(at * p.count - 1e-9));
+    const directions = directionsOf(p);
+    for (let i = thrownBy(progress - share); i < thrownBy(progress); i++) {
+      const [ux, uy] = rotate(action.dx, action.dy, directions[i]!);
+      const id = 1 + Math.max(0, ...world.thrown.map((t) => t.id));
+      const { size, far, damage, knock, reachUp, reachDown, cause } = p;
+      world.thrown.push({
+        id,
+        look: p.looks[i % p.looks.length]!,
+        by: body.id,
+        x: body.x + action.dx * body.hx,
+        y: body.y + action.dy * body.hx,
+        z: body.z,
+        vx: ux * p.speed,
+        vy: uy * p.speed,
+        r: size,
+        left: far,
+        far,
+        stays: toTicks(world, p.stays),
+        damage,
+        knock,
+        reachUp,
+        reachDown,
+        cause,
+      });
+    }
+  },
+});
+
+/** Whoever is beneath something now stays there, hidden. Anybody else goes on as they are. */
+export const selfSettle = effect({
+  name: 'self.settle',
+  params: z.strictObject({}),
+  run(context) {
+    const { world, body } = context;
+    if (world.bodies.some((b) => b !== body && isUnder(body, b))) selfHide.run(context, {});
   },
 });
 
@@ -110,5 +201,5 @@ export const lastStanding = ending({
   isOver: (world) => world.bodies.filter((b) => b.actor).length <= 1,
 });
 
-export const builtInEffects = [attackHit, selfHide, selfStepUp, targetSlide];
+export const builtInEffects = [attackHit, attackThrow, selfHide, selfSettle, selfStepUp, targetSlide];
 export const builtInEndings = [lastStanding];

@@ -18,6 +18,16 @@ export interface PushState {
 }
 
 const sameLevel = (a: Body, b: Body) => a.z < b.z + b.height && b.z < a.z + a.height;
+/** Something can be beneath whatever is taller by this much, metres. */
+const HEADROOM = 0.1;
+export const fitsBeneath = (low: { height: number }, high: { height: number }) => high.height > low.height + HEADROOM;
+/**
+ * Whether one of the two goes beneath the other instead of pushing it. That is the same for players' furniture and decoys:
+ * otherwise whoever tries would find out which is which.
+ */
+export const isBeneath = (a: Body, b: Body) => a.low && !b.npc && fitsBeneath(a, b) && sameLevel(a, b);
+/** Whether it is there right now, all of it or only in part. */
+export const isUnder = (body: Body, cover: Body) => isBeneath(body, cover) && contact(body, cover) !== null;
 
 /**
  * Separates bodies that ran into each other. The place that is pushed goes the way the pusher was travelling. Pushed in
@@ -36,7 +46,7 @@ export function pushBodies(world: World, state: PushState) {
         const b = bodies[j]!;
         const reach = radii[i]! + radii[j]!;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= reach * reach || a.fall || b.fall || !sameLevel(a, b)) continue;
-        if (state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost') continue;
+        if (state.contactOf(a) === 'ghost' || state.contactOf(b) === 'ghost' || isBeneath(a, b) || isBeneath(b, a)) continue;
         if (pushPair(world, a, b, state)) isDone = false;
       }
     }
@@ -62,7 +72,11 @@ function pushPair(world: World, a: Body, b: Body, state: PushState): boolean {
   const small = state.contactOf(a) ? a : state.contactOf(b) ? b : null;
   if (small) {
     const way = small === a ? depth : -depth;
-    moveBody(world, small, nx * way, ny * way, false);
+    // Whoever is on the way somewhere goes around, to the side that is nearer.
+    const other = small === a ? b : a;
+    const side = (small.x - other.x) * -ny + (small.y - other.y) * nx < 0 ? -1 : 1;
+    const around = small.npc?.path.length ? side * depth : 0;
+    moveBody(world, small, nx * way - ny * around, ny * way + nx * around, false);
     return true;
   }
   const relX = a.travelX - b.travelX;

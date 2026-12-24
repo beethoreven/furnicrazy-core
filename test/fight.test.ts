@@ -63,11 +63,18 @@ describe('attacks', () => {
     return !w.bodies.includes(target);
   };
   it.each([
-    // With a pillow in a circle; falling over ahead; spinning; a thin jet.
+    // With a pillow in a circle; falling over ahead.
     { kind: 'sofa', slot: 'skill', hit: [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]], missed: [[2, 0], [0, 2]] },
     { kind: 'fridge', slot: 'skill', hit: [[1.2, 0], [2.3, 0], [2, 0.5]], missed: [[2.8, 0], [1.5, 1], [-1, 0], [0, 1]] },
-    { kind: 'washer', slot: 'attack', hit: [[0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85]], missed: [[1.4, 0], [0, 1.4]] },
-    { kind: 'washer', slot: 'skill', hit: [[1, 0], [3.3, 0], [3.3, 0.5]], missed: [[4, 0], [3, 1.2], [-1, 0], [0, 1]] },
+    // Its door, and laundry in three directions.
+    { kind: 'washer', slot: 'attack', hit: [[0.8, 0], [1.1, 0], [0.7, 0.6]], missed: [[1.5, 0], [-0.9, 0], [0, 1]] },
+    { kind: 'washer', slot: 'skill', hit: [[1, 0], [4.5, 0], [3.5, 1], [3.5, -1]], missed: [[5.3, 0], [2.5, 2], [-1, 0], [0, 1]] },
+    // The brush on its pipe; drawing in from farther than it hurts.
+    { kind: 'vacuum', slot: 'attack', hit: [[0.85, 0], [1.65, 0], [1.3, 0.45]], missed: [[1.9, 0], [1.2, 0.75], [-1, 0], [0, 1]] },
+    { kind: 'vacuum', slot: 'skill', hit: [[0.9, 0], [2.3, 0], [2.2, 0.8]], missed: [[3.6, 0], [-1, 0], [0, 1.2]] },
+    // The thump when it comes down; the run-up.
+    { kind: 'pouf', slot: 'skill', hit: [[1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]], missed: [[1.5, 0], [0, 1.5]] },
+    { kind: 'robot_vacuum', slot: 'attack', hit: [[0.8, 0], [3.4, 0]], missed: [[4, 0], [2, 0.9], [-0.9, 0]] },
   ] as const)("$kind's $slot reaches where it looks as if it did, and nowhere else", ({ kind, slot, hit, missed }) => {
     expect(hit.map(([x, y]) => breaks(kind, slot, x, y))).toEqual(hit.map(() => true));
     expect(missed.map(([x, y]) => breaks(kind, slot, x, y))).toEqual(missed.map(() => false));

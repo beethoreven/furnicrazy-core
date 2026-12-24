@@ -1,13 +1,14 @@
-import { advanceAction, currentPhase, forceAction, interrupt, letGo, reveal, startAction } from './actions.ts';
+import { advanceAction, currentPhase, forceAction, interrupt, letGo, reveal, startAction, toTicks } from './actions.ts';
 import { continueFall, moveUnderOwnPower } from './ground.ts';
 import { clamp, length } from './math.ts';
 import type { Body, Intent, World } from './model.ts';
 import { canSlide, chooseWay, reachableMover } from './movers.ts';
-import { pushBodies } from './push.ts';
+import { isUnder, pushBodies } from './push.ts';
 import { makeBody } from './match.ts';
 import { admitPeople, movePeople, noticeTouches } from './people.ts';
 import type { Rules } from './rules.ts';
 import { contact } from './shapes.ts';
+import { moveThrown } from './thrown.ts';
 
 /** A hidden body must get at least this share of the way it asked for; otherwise the key press is ignored altogether. */
 const REAL_MOVE = 0.25;
@@ -19,7 +20,9 @@ export function step(world: World, rules: Rules, intents: ReadonlyMap<number, In
   world.tick++;
   for (const body of world.bodies) {
     body.travelX = body.travelY = 0;
-    if (body.actor) act(world, rules, body, intents.get(body.id));
+    if (!body.actor) continue;
+    act(world, rules, body, intents.get(body.id));
+    body.low = staysLow(world, rules, body);
   }
   movePeople(world, rules);
   const walking = new Set<Body>();
@@ -27,10 +30,14 @@ export function step(world: World, rules: Rules, intents: ReadonlyMap<number, In
   pushBodies(world, {
     isAnchored: (body) => currentPhase(rules, body)?.anchored === true,
     isWalking: (body) => walking.has(body),
-    contactOf: (body) => rules.kinds[body.kind]?.npc?.contact ?? null,
+    contactOf(body) {
+      const npc = rules.kinds[body.kind]?.npc;
+      return npc ? (npc.hurries?.includes(body.npc?.state ?? '') ? 'ghost' : npc.contact) : null;
+    },
   });
   noticeTouches(world, rules);
   admitPeople(world, rules, (kind, id, x, y, z) => makeBody(rules.kinds[kind]!, id, x, y, z, '', [1, 0], null));
+  moveThrown(world);
   settleDamage(world, rules);
   const { use, with: params } = rules.mode.ending;
   world.over = timeIsUp(world, rules) || rules.endings[use]!.isOver(world, params);
@@ -50,6 +57,12 @@ function act(world: World, rules: Rules, body: Body, intent: Intent | undefined)
   if (actor.action) advanceAction(world, rules, body);
 }
 
+/** Whoever has gone beneath something can stay there and come out again, but not go beneath anything else later on. */
+function staysLow(world: World, rules: Rules, body: Body) {
+  if (currentPhase(rules, body)?.under) return true;
+  return body.low && world.bodies.some((b) => b !== body && isUnder(body, b));
+}
+
 /** Slides a door for as long as the key is down. Letting go leaves it where it is. */
 function pull(world: World, rules: Rules, body: Body, intent: Intent | undefined) {
   const actor = body.actor!;
@@ -64,10 +77,14 @@ function pull(world: World, rules: Rules, body: Body, intent: Intent | undefined
   else if (!pulled) startAction(world, rules, body, mover.action, mover.id);
 }
 
-function wish(rules: Rules, body: Body, intent: Intent | undefined): [number, number] {
+function wish(world: World, rules: Rules, body: Body, intent: Intent | undefined): [number, number] {
   const phase = currentPhase(rules, body);
   const running = body.actor?.action;
-  if (phase?.dash && running) return [running.dx * phase.dash, running.dy * phase.dash];
+  if (phase?.dash && running) {
+    const done = (running.ticks + 0.5) / toTicks(world, phase.seconds);
+    const speed = phase.dash * (1 + (phase.rush ?? 0) * (2 * done - 1));
+    return [running.dx * speed, running.dy * speed];
+  }
   if (!body.actor || !intent) return [0, 0];
   const mx = clamp(intent.mx, -1, 1);
   const my = clamp(intent.my, -1, 1);
@@ -93,7 +110,7 @@ function move(world: World, rules: Rules, body: Body, intent: Intent | undefined
     }
     return false;
   }
-  let [wx, wy] = wish(rules, body, intent);
+  let [wx, wy] = wish(world, rules, body, intent);
   if (body.actor?.hidden && (wx !== 0 || wy !== 0)) {
     const trial: Body = { ...body, vx: 0, vy: 0 };
     moveUnderOwnPower(world, trial, wx, wy);
@@ -101,7 +118,7 @@ function move(world: World, rules: Rules, body: Body, intent: Intent | undefined
     if (gained >= (REAL_MOVE * (wx * wx + wy * wy)) / world.hz) reveal(world, body);
     else wx = wy = 0;
   }
-  if (wx !== 0 || wy !== 0 || body.vx !== 0 || body.vy !== 0) moveUnderOwnPower(world, body, wx, wy);
+  if (wx !== 0 || wy !== 0 || body.vx !== 0 || body.vy !== 0) moveUnderOwnPower(world, body, wx, wy, currentPhase(rules, body)?.aim);
   return wx !== 0 || wy !== 0;
 }
 
@@ -111,7 +128,8 @@ function move(world: World, rules: Rules, body: Body, intent: Intent | undefined
  */
 function settleDamage(world: World, rules: Rules) {
   const gone: number[] = [];
-  const isPlayer = (id: number) => world.bodies.some((b) => b.id === id && b.actor);
+  // Something thrown may still hit when whoever threw it is broken already.
+  const isPlayer = (id: number) => world.bodies.some((b) => b.id === id && b.actor) || world.debris.some((d) => d.id === id);
   for (const { to, by, amount, cause } of world.damage) {
     const body = world.bodies.find((b) => b.id === to);
     if (!body?.actor) continue;

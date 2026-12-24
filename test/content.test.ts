@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allFurniture, allHouses, allModes, allNpcs, allObjects, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
+import { allFurniture, allHouses, allNpcs, allObjects, classic, demoHouse, extras, makeRules, objectRules } from '../content/index.ts';
 import { builtInEffects, builtInEndings, defineRules, loadScene, type SceneFile } from '../src/index.ts';
 
 const load = (change: (file: any) => void) => {
@@ -15,7 +15,8 @@ describe('content', () => {
       ...allFurniture.map((f) => f.id),
       ...allNpcs.map((n) => n.id),
       ...allObjects.map((o) => o.rules.id),
-      ...allModes.map((m) => m.rules.id),
+      classic.id,
+      ...extras.map((e) => e.id),
       ...allHouses.map((h) => h.id),
     ];
     for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts'))) {

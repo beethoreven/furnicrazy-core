@@ -1,6 +1,6 @@
 import { length } from './math.ts';
 import type { World } from './model.ts';
-import { covers, distanceTo, outerRadius } from './shapes.ts';
+import { covers, distanceTo, outerRadius, type Placed } from './shapes.ts';
 import { storeyOf } from './storeys.ts';
 
 /** Distance between two neighbouring places, metres. */
@@ -16,13 +16,13 @@ interface Net {
   /** Height of the ground per storey and cell; NaN where nobody can stand. */
   ground: Float32Array[];
   /** What a search notes down for every place. Kept, as a new one for every search would be most of its work. */
-  notes: { search: number; seen: Uint32Array; done: Uint32Array; cost: Float64Array; before: Int32Array };
+  notes: { search: number; seen: Uint32Array; done: Uint32Array; shut: Uint32Array; cost: Float64Array; before: Int32Array };
 }
 
 /** Worked out once per house and clearance. The key is the list of fixed things, which stays the same object for a whole match. */
 const nets = new WeakMap<World['solids'], Map<number, Net>>();
 
-/** Where one can walk who needs `clearance` to each side: floors and stairs. Doors do not count as closed, and furniture is walked around by nobody. */
+/** Where one can walk who needs `clearance` to each side: floors and stairs. Doors do not count as closed, and furniture is not in here, as it moves. */
 function netOf(world: World, clearance: number): Net {
   const all = nets.get(world.solids) ?? new Map<number, Net>();
   const known = all.get(clearance);
@@ -39,22 +39,13 @@ function netOf(world: World, clearance: number): Net {
     // The steps of a stair are numbered; other things to stand on, such as a counter, are not for people.
     const steps = here.filter((s) => s.stand && s.top > floor + 1e-6 && /\.\d+$/.test(s.id));
     const walls = here.filter((s) => s.blocksMove && s.top > floor + 1e-6 && !steps.includes(s) && !doors.has(s.id));
-    /** Visits the cells whose middle lies within `reach` of a solid. */
-    const around = (s: (typeof here)[number], reach: number, visit: (cell: number, x: number, y: number) => void) => {
-      const r = outerRadius(s) + reach;
-      for (let row = Math.max(0, Math.floor((s.y - r) / CELL)); row < Math.min(rows, Math.ceil((s.y + r) / CELL)); row++) {
-        for (let column = Math.max(0, Math.floor((s.x - r) / CELL)); column < Math.min(columns, Math.ceil((s.x + r) / CELL)); column++) {
-          visit(row * columns + column, (column + 0.5) * CELL, (row + 0.5) * CELL);
-        }
-      }
-    };
     for (const s of [...floors.filter((f) => f.storey === storey), ...steps]) {
-      around(s, 0, (cell, x, y) => {
+      around({ columns, rows }, s, 0, (cell, x, y) => {
         if (covers(s, x, y)) cells[cell] = s.top;
       });
     }
     for (const s of walls) {
-      around(s, clearance, (cell, x, y) => {
+      around({ columns, rows }, s, clearance, (cell, x, y) => {
         // At the head of a stair one stands higher than the wall below it.
         if (s.top > cells[cell]! && distanceTo(s, x, y) < clearance) cells[cell] = Number.NaN;
       });
@@ -62,10 +53,20 @@ function netOf(world: World, clearance: number): Net {
     return cells;
   });
   const places = columns * rows * ground.length;
-  const [seen, done] = [new Uint32Array(places), new Uint32Array(places)];
-  const net: Net = { columns, rows, ground, notes: { search: 0, seen, done, cost: new Float64Array(places), before: new Int32Array(places) } };
+  const [seen, done, shut] = [new Uint32Array(places), new Uint32Array(places), new Uint32Array(places)];
+  const net: Net = { columns, rows, ground, notes: { search: 0, seen, done, shut, cost: new Float64Array(places), before: new Int32Array(places) } };
   nets.set(world.solids, all.set(clearance, net));
   return net;
+}
+
+/** Visits the cells whose middle may lie within `reach` of a shape. */
+function around({ columns, rows }: Pick<Net, 'columns' | 'rows'>, s: Placed, reach: number, visit: (cell: number, x: number, y: number) => void) {
+  const r = outerRadius(s) + reach;
+  for (let row = Math.max(0, Math.floor((s.y - r) / CELL)); row < Math.min(rows, Math.ceil((s.y + r) / CELL)); row++) {
+    for (let column = Math.max(0, Math.floor((s.x - r) / CELL)); column < Math.min(columns, Math.ceil((s.x + r) / CELL)); column++) {
+      visit(row * columns + column, (column + 0.5) * CELL, (row + 0.5) * CELL);
+    }
+  }
 }
 
 type Point = { x: number; y: number; z: number };
@@ -106,9 +107,12 @@ export interface Search {
   clearance?: number;
   /** How many places are looked at before giving up. */
   most?: number;
+  /** Things to walk around, and how far from them, metres. */
+  avoid?: (Placed & { z: number })[];
+  berth?: number;
 }
 /** The way from one point to another as x, y, z triples, or an empty list if there is none. */
-export function findPath(world: World, from: Point, to: Point, { clearance = CLEARANCE, most = Infinity }: Search = {}): number[] {
+export function findPath(world: World, from: Point, to: Point, { clearance = CLEARANCE, most = Infinity, avoid = [], berth = 0 }: Search = {}): number[] {
   const net = netOf(world, clearance);
   const { columns, rows, ground } = net;
   const size = columns * rows;
@@ -122,8 +126,14 @@ export function findPath(world: World, from: Point, to: Point, { clearance = CLE
   const [goalColumn, goalRow, goalHeight] = [columnOf(goal), rowOf(goal), heightOf(goal)];
   const guess = (column: number, row: number, z: number) => length(column - goalColumn, row - goalRow) + Math.abs(z - goalHeight) * 2;
   const { notes } = net;
-  const { seen, done, cost, before } = notes;
+  const { seen, done, shut, cost, before } = notes;
   const search = ++notes.search;
+  for (const s of avoid) {
+    const storey = storeyOf(world.storeys, s.z) * size;
+    around(net, s, berth, (cell, x, y) => {
+      if (distanceTo(s, x, y) < berth) shut[storey + cell] = search;
+    });
+  }
   seen[start] = search;
   cost[start] = 0;
   before[start] = -1;
@@ -156,6 +166,7 @@ export function findPath(world: World, from: Point, to: Point, { clearance = CLE
           if (Number.isNaN(here[below]!) && Number.isNaN(there[below]!)) continue;
         }
         const next = storey * size + cell;
+        if (shut[next] === search) continue;
         const total = cost[at]! + (dx !== 0 && dy !== 0 ? Math.SQRT2 : 1);
         if (seen[next] === search && total >= cost[next]!) continue;
         seen[next] = search;

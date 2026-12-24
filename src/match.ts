@@ -42,6 +42,7 @@ export function makeBody(kind: Kind, id: number, x: number, y: number, z: number
     travelY: 0,
     fall: null,
     hitTick: LONG_AGO,
+    low: false,
     actor,
     npc: null,
   };
@@ -65,6 +66,7 @@ export function createWorld(scene: Scene, seed: number): World {
     solids: structuredClone(scene.solids),
     movers: structuredClone(scene.movers),
     bodies: [],
+    thrown: [],
     debris: [],
     damage: [],
     events: [],
@@ -143,9 +145,10 @@ function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState
   if (zones.length === 0) return;
   const scene = { ...whole, zones };
   const used = new Map<string, number>();
-  for (const { kind: id, count, every } of rules.mode.people) {
+  for (const { kinds, count, every } of rules.mode.people) {
+    const first = Math.floor(nextRandom(random) * kinds.length);
     for (let i = 0; i < Math.max(count, Math.round(floorOf(whole) / every)); i++) {
-      const body = findPlace(world, scene, rules.kinds[id]!, nextBodyId(world), used, random, TIGHT);
+      const body = findPlace(world, scene, rules.kinds[kinds[(first + i) % kinds.length]!]!, nextBodyId(world), used, random, TIGHT);
       if (!body) continue;
       body.npc = makeNpc(world, body);
       world.bodies.push(body);

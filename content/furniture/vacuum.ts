@@ -1,4 +1,26 @@
-import type { Furniture } from '../types.ts';
+import type { Furniture, Part, Track } from '../types.ts';
+
+/** Fluff that is drawn in, over and over again for as long as the phase lasts, from as far as the suction goes. */
+const TIMES = 6;
+const fluff = (joint: string, side: number, late: number): Track[] => {
+  const again = (far: number, near: number) =>
+    Array.from({ length: TIMES }, (_, i) => {
+      const start = 1 + (i + late) / TIMES;
+      return [[start, far], [Math.min(2, start + 0.96 / TIMES), near, 'in']] as const; // prettier-ignore
+    }).flat();
+  return [
+    { on: joint, ch: 'z', keys: [[1, 0], [1.001, 0.6], [2, 0.6], [2.001, 0]] },
+    { on: joint, ch: 'z', of: 'reach', keys: [[1, 0], ...again(0.95, 0), [2.001, 0]] },
+    { on: joint, ch: 'x', of: 'reach', keys: [[1, 0], ...again(side, 0), [2.001, 0]] },
+  ]; // prettier-ignore
+};
+const ball = (joint: string, x: number, size: number): Part => ({
+  shape: { kind: 'ball', size: [size, size * 0.8, size] },
+  at: [x, 0.1, -0.12],
+  paint: 'fluff',
+  joint,
+  outline: false,
+});
 
 export const vacuum: Furniture = {
   id: 'vacuum',
@@ -6,10 +28,15 @@ export const vacuum: Furniture = {
   ready: true,
   size: { width: 0.56, depth: 0.9, height: 0.46 },
   model: {
-    colours: { shell: '#35b3a4', deck: '#e9f6ef', rubber: '#3b4252', hose: '#8d99ae', brush: '#ffb648', button: '#ff7a59' },
+    colours: { shell: '#35b3a4', deck: '#e9f6ef', rubber: '#3b4252', hose: '#8d99ae', brush: '#ffb648', button: '#ff7a59', fluff: '#d9cfb8' },
     joints: {
       wheels: { pivot: [0, 0.13, -0.2] },
       head: { pivot: [0, 0.05, 0.22] },
+      // pushes the head out as far as it has to go
+      tube: { pivot: [0.15, 0.1, 0.1] },
+      fluffA: { pivot: [0, 0.12, -0.1] },
+      fluffB: { pivot: [0, 0.12, -0.1] },
+      fluffC: { pivot: [0, 0.12, -0.1] },
     },
     parts: [
       { shape: { kind: 'box', size: [0.44, 0.3, 0.58], r: 0.13, top: [0.03, 0.03, 0.03, 0.05] }, at: [0, 0.05, -0.15], paint: 'shell' },
@@ -46,118 +73,132 @@ export const vacuum: Furniture = {
         paint: 'rubber',
         joint: 'head',
       },
+      // inside the pipe until it is stretched
+      {
+        shape: {
+          kind: 'tube',
+          r: 0.027,
+          path: [
+            [0.15, 0.1, 0.1],
+            [0.15, 0.1, 0.2],
+          ],
+        },
+        paint: 'rubber',
+        joint: 'tube',
+      },
+      ball('fluffA', 0, 0.17),
+      ball('fluffA', 0.14, 0.1),
+      ball('fluffB', 0.02, 0.14),
+      ball('fluffB', -0.12, 0.1),
+      ball('fluffC', 0, 0.16),
+      ball('fluffC', 0.12, 0.09),
       { shape: { kind: 'box', size: [0.52, 0.09, 0.17], r: 0.04 }, at: [0, 0.0, 0.355], paint: 'brush', joint: 'head' },
       { shape: { kind: 'box', size: [0.4, 0.02, 0.04], r: 0.01 }, at: [0, 0.085, 0.385], paint: 'rubber', joint: 'head', outline: false },
     ],
     sockets: { tell: { at: [-0.03, 0.3, 0.05], size: 0.1, gap: 0.21 } },
-    motions: { move: { clip: 'hop', amp: 0.5 }, attack: { clip: 'suck-lunge' }, skill: { clip: 'blow' } },
+    motions: { move: { clip: 'hop', amp: 0.5 }, attack: { clip: 'poke' }, skill: { clip: 'vacuuming' } },
   },
   clips: {
-    blow: {
+    // The brush shoots out on its pipe and comes back.
+    poke: {
       clock: 'action',
       tracks: [
+        {
+          on: 'head',
+          ch: 'z',
+          of: 'reach',
+          keys: [
+            [1, 0],
+            [1.7, 1, 'out'],
+            [2, 1],
+            [2.8, 0, 'inOut'],
+          ],
+        },
+        {
+          on: 'tube',
+          ch: 'long',
+          of: 'reach',
+          keys: [
+            [1, 0],
+            [1.7, 10, 'out'],
+            [2, 10],
+            [2.8, 0, 'inOut'],
+          ],
+        },
+        {
+          on: 'root',
+          ch: 'z',
+          keys: [
+            [0, 0],
+            [1, -0.12, 'out'],
+            [1.5, 0.05, 'out'],
+            [3, 0, 'inOut'],
+          ],
+        },
         {
           on: 'root',
           ch: 'squash',
           keys: [
             [0, 0],
-            [1, 0.28, 'inOut'],
-            [1.3, -0.15, 'out'],
+            [0.9, -0.16, 'out'],
+            [1.4, 0.1, 'out'],
             [3, 0, 'back'],
-          ],
-        },
-        {
-          on: 'root',
-          ch: 'z',
-          keys: [
-            [0, 0],
-            [1, 0.05],
-            [1.3, -0.22, 'out'],
-            [3, 0, 'inOut'],
-          ],
-        },
-        {
-          on: 'head',
-          ch: 'z',
-          keys: [
-            [0, 0],
-            [1, -0.05],
-            [1.2, 0.22, 'out'],
-            [2, 0.18],
-            [3, 0, 'inOut'],
           ],
         },
       ],
     },
-    'suck-lunge': {
+    // Trembles, sweeps its brush from side to side, and draws in fluff.
+    vacuuming: {
       clock: 'action',
       tracks: [
+        { on: 'root', ch: 'squash', wave: { amp: 0.035, per: 0.045 } },
         {
           on: 'root',
-          ch: 'z',
+          ch: 'rx',
           keys: [
             [0, 0],
-            [1, -0.18, 'out'],
-            [1.4, 0.35, 'out'],
-            [2, 0.35],
+            [1, 5, 'out'],
+            [2, 5],
             [3, 0, 'inOut'],
           ],
         },
-        {
-          on: 'root',
-          ch: 'squash',
-          keys: [
-            [0, 0],
-            [1, -0.2, 'out'],
-            [1.4, 0.15, 'out'],
-            [3, 0, 'inOut'],
-          ],
-        },
-        {
-          on: 'head',
-          ch: 'z',
-          keys: [
-            [0, 0],
-            [1, 0],
-            [1.4, 0.3, 'out'],
-            [2, 0.3],
-            [3, 0, 'inOut'],
-          ],
-        },
+        { on: 'head', ch: 'ry', wave: { amp: 13, per: 0.2 } },
+        ...fluff('fluffA', 0.1, 0),
+        ...fluff('fluffB', -0.35, 0.33),
+        ...fluff('fluffC', 0.32, 0.66),
       ],
     },
   },
   attack: {
-    about: '把前面的吸過來磨',
-    cooldown: 1.5,
+    about: '伸出吸頭戳一下',
+    cooldown: 1,
     phases: [
-      { name: 'windup', seconds: 0.5, move: 0.5 },
+      { name: 'windup', seconds: 0.4, move: 0.4 },
       {
-        name: 'active',
-        seconds: 1,
-        move: 0.4,
-        anchored: true,
-        each: [
-          { use: 'attack.hit', name: 'suck', with: { area: { kind: 'cone', range: 2.5, cosine: 0.82 }, pull: 300 } },
-          { use: 'attack.hit', name: 'grind', with: { area: { kind: 'cone', range: 0.9, cosine: 0.5 }, damage: 7, again: 0.4 } },
-        ],
+        name: 'poke',
+        seconds: 0.15,
+        move: 0,
+        each: [{ use: 'attack.hit', with: { area: { kind: 'thrust', reach: 0.95, half: 0.24 }, damage: 20, knock: 120 } }],
       },
-      { name: 'recovery', seconds: 0.4, move: 0.5 },
+      { name: 'recovery', seconds: 0.35, move: 0.4 },
     ],
   },
   skill: {
-    about: '往前猛吹一大口，又寬又遠',
+    about: '兩秒內可以邊走邊吸，吸到嘴邊就磨',
     cooldown: 6,
     phases: [
-      { name: 'windup', seconds: 0.5, move: 0.3 },
+      { name: 'windup', seconds: 0.4, move: 0.6 },
       {
-        name: 'active',
-        seconds: 0.25,
-        move: 0,
-        anchored: true,
-        each: [{ use: 'attack.hit', with: { area: { kind: 'cone', range: 2.2, cosine: 0.75 }, damage: 4, knock: 300 } }],
+        name: 'vacuuming',
+        seconds: 2,
+        move: 0.8,
+        aim: 0.6,
+        each: [
+          { use: 'attack.hit', name: 'suck', with: { area: { kind: 'cone', range: 2.6, cosine: 0.8192 }, pull: 300 } },
+          { use: 'attack.hit', name: 'grind', with: { area: { kind: 'cone', range: 0.95, cosine: 0.5 }, damage: 7, again: 0.4 } },
+        ],
       },
-      { name: 'recovery', seconds: 0.45, move: 0.5 },
+      { name: 'recovery', seconds: 0.4, move: 0.5 },
     ],
   },
 };

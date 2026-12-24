@@ -191,11 +191,11 @@ function slipPast(world: World, body: Body, x: number, y: number, wx: number, wy
   if (way !== 0) moveBody(world, body, -dy * way, dx * way, true);
 }
 
-/** Walking (wx, wy) plus whatever velocity knocks have left. Clients run this too, to show their own furniture without delay. */
-export function moveUnderOwnPower(world: World, body: Body, wx: number, wy: number) {
+/** Walking (wx, wy) plus whatever velocity knocks have left. `turning` multiplies how fast it turns. Clients run this too, to show their own furniture without delay. */
+export function moveUnderOwnPower(world: World, body: Body, wx: number, wy: number, turning = 1) {
   const dt = 1 / world.hz;
   const wish = length(wx, wy);
-  if (wish > 1e-6) turnToward(world, body, wx / wish, wy / wish, body.turn * dt);
+  if (wish > 1e-6) turnToward(world, body, wx / wish, wy / wish, body.turn * turning * dt);
   const knock = length(body.vx, body.vy);
   if (knock > TOP_SPEED) {
     body.vx *= TOP_SPEED / knock;

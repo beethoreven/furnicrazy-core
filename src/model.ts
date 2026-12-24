@@ -39,7 +39,7 @@ export interface RunningAction {
   id: string;
   phase: number;
   ticks: number;
-  /** Direction it was started in. */
+  /** Its direction: the one it was started in, unless the phase aims. */
   dx: number;
   dy: number;
   target: string | null;
@@ -76,6 +76,10 @@ export interface Npc {
   /** Places still to walk to, as x, y, z triples; next one first. */
   path: number[];
   pathTick: number;
+  /** Where it was a tick ago, and for how many ticks it has hardly got any farther although it walks. */
+  wasX: number;
+  wasY: number;
+  stuck: number;
   homeX: number;
   homeY: number;
   homeZ: number;
@@ -118,8 +122,36 @@ export interface Body extends Placed {
   travelY: number;
   fall: Fall | null;
   hitTick: number;
+  /** Goes beneath other furniture instead of pushing it: while its action says so, and after that until it is out from under everything. */
+  low: boolean;
   actor: Actor | null;
   npc: Npc | null;
+}
+/** Something that was thrown. It goes on by itself, whatever becomes of whoever threw it. */
+export interface Thrown {
+  id: number;
+  look: string;
+  by: number;
+  x: number;
+  y: number;
+  /** The floor it was thrown from; it flies a little above that. */
+  z: number;
+  /** Metres per second. */
+  vx: number;
+  vy: number;
+  /** Half its width, metres. */
+  r: number;
+  /** Metres still to fly; 0 once it has come down. */
+  left: number;
+  /** All the metres it was to fly. */
+  far: number;
+  /** Ticks for which it lies on the floor. */
+  stays: number;
+  damage: number;
+  knock: number;
+  reachUp: number;
+  reachDown: number;
+  cause: string;
 }
 /** Left behind when a player's furniture breaks. Decoys never break, so debris always means a player. */
 export interface Debris {
@@ -156,6 +188,7 @@ export interface World {
   solids: Solid[];
   movers: Mover[];
   bodies: Body[];
+  thrown: Thrown[];
   debris: Debris[];
   damage: Damage[];
   events: WorldEvent[];
@@ -186,8 +219,14 @@ export interface Phase {
   seconds: number;
   /** Multiplies walking speed. */
   move: number;
-  /** Metres per second in the direction the action was started. */
+  /** Metres per second in the direction of the action, on average over the phase. */
   dash?: number;
+  /** The dash begins slowly and ends fast: 0 is even, 1 begins from standing. */
+  rush?: number;
+  /** The action points wherever the body faces, instead of where it was started. The number multiplies how fast the body turns. */
+  aim?: number;
+  /** Meanwhile it goes beneath other furniture. */
+  under?: boolean;
   /** Cannot be pushed while in this phase. */
   anchored?: boolean;
   enter?: Ref[];
@@ -234,6 +273,8 @@ export interface Kind {
     brain: Ref;
     /** 'yields': gives way to furniture and never moves it. 'ghost': walks through furniture. */
     contact: 'yields' | 'ghost';
+    /** What it does while it is after somebody. It is in such a hurry then that it walks through furniture even if it gives way at other times. */
+    hurries?: string[];
   };
 }
 /** Something that happens in a mode when a player's furniture touches one of the people. */
@@ -256,7 +297,7 @@ export interface Mode {
   hurtReveals: boolean;
   /** What else ends the match. */
   ending: Ref;
-  /** `count` in a small house, and in a large one as many as there are times `every` square metres of floor. */
-  people: { kind: string; count: number; every: number }[];
+  /** `count` in a small house, and in a large one as many as there are times `every` square metres of floor; of each of the kinds by turns. */
+  people: { kinds: string[]; count: number; every: number }[];
   triggers: Trigger[];
 }

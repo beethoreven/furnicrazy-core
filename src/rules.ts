@@ -115,7 +115,7 @@ export function defineRules(content: {
       if (!Object.hasOwn(rules.actions, id)) issues.push(`${kind.id}.${slot}: unknown action "${id}"`);
     }
   }
-  for (const { kind } of mode.people) if (!Object.hasOwn(rules.kinds, kind)) issues.push(`${mode.id}.people: unknown kind "${kind}"`);
+  for (const kind of mode.people.flatMap((p) => p.kinds)) if (!Object.hasOwn(rules.kinds, kind)) issues.push(`${mode.id}.people: unknown kind "${kind}"`);
   mode.triggers.forEach((t, i) => t.do.forEach((ref, k) => check(ref, rules.reactions, `${mode.id}.triggers[${i}].do[${k}]`, 'reaction')));
   check(mode.ending, rules.endings, `${mode.id}.ending`, 'ending');
   if (issues.length > 0) throw new ContentError(issues);

@@ -1,5 +1,5 @@
 import { ContentError, createMatch, loadScene } from '../src/index.ts';
-import { allModes, makeRules, objectRules, readyFurniture } from './index.ts';
+import { classic, extras, makeRules, modeWith, objectRules, readyFurniture } from './index.ts';
 
 const PLAYERS = 8;
 
@@ -9,7 +9,7 @@ export function problemsWith(text: string): string[] {
     const scene = loadScene(text, objectRules);
     const kinds = readyFurniture();
     const picks = Array.from({ length: PLAYERS }, (_, i) => kinds[i % kinds.length]!);
-    for (const mode of allModes) createMatch(scene, makeRules({ ...mode.rules, decoys: 0 }), picks, kinds, 1);
+    for (const mode of [classic, modeWith(extras.map((e) => e.id))]) createMatch(scene, makeRules({ ...mode, decoys: 0 }), picks, kinds, 1);
     return [];
   } catch (error) {
     if (error instanceof ContentError) return error.issues;

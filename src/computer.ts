@@ -1,13 +1,14 @@
 import { toTicks } from './actions.ts';
-import { attackHit } from './effects.ts';
 import { length } from './math.ts';
 import type { Body, Intent, World } from './model.ts';
 import { reachableMover, shutPanel } from './movers.ts';
 import { findPath } from './paths.ts';
+import { fitsBeneath } from './push.ts';
 import { nextRandom, seedRandom, type RandomState } from './random.ts';
 import type { Rules } from './rules.ts';
 import { distanceTo } from './shapes.ts';
 import { storeyOf } from './storeys.ts';
+import { farOf, strokesOf } from './strokes.ts';
 import { viewOf, type SeenBody } from './view.ts';
 
 type Slot = 'attack' | 'skill';
@@ -31,6 +32,19 @@ const SUSPECT_WITHIN = 1.7;
 /** Seconds after which it gives up on somebody it cannot get, or does not see any more. */
 const HUNT = 7;
 const LOST = 1.2;
+/** How often it hides beneath something if it can, how far it goes for that, and how near it begins to duck, metres. */
+const DUCKS = 0.6;
+const COVER_WITHIN = 6;
+const DUCK_FROM = 1.3;
+/** Somebody in a rage or on the hunt is run away from if they are as near as this, metres. */
+const FEAR = 4.5;
+const TOO_NEAR = 1.8;
+/** Whoever gets nearer than this can bite, metres. */
+const ARMS_LENGTH = 1.1;
+/** Ways to safety that are thought of at a time. */
+const MOST_WAYS = 4;
+/** Whoever must not be touched is walked around at this distance, metres. */
+const BERTH = 1.3;
 /** Seconds that it pulls at a door that does not move, or walks against something. */
 const PATIENCE = 2.5;
 const STUCK = 0.8;
@@ -43,7 +57,11 @@ const STILL: Intent = { mx: 0, my: 0 };
 type Plan =
   | { do: 'wait'; until: number }
   | { do: 'go'; path: number[] }
+  /** Away from somebody of the house. */
+  | { do: 'flee'; path: number[]; from: Place }
   | { do: 'hide' }
+  /** Beneath something that it sees. */
+  | { do: 'duck'; at: Place; path: number[]; since: number; down: boolean }
   /** `eyes`: whether it has ever seen that this is somebody, and not only suspects it. */
   | { do: 'hunt'; prey: number; at: Place; since: number; seen: number; eyes: boolean; struck: boolean; path: number[] };
 
@@ -57,26 +75,13 @@ export interface Temper {
 }
 
 /** How far from the middle of a piece one of its attacks still hurts while it walks on, metres. 0 if it never hurts. */
-function reachOf(rules: Rules, id: string, slot: Slot): number {
-  const kind = rules.kinds[id]!;
-  let run = 0;
-  let far = 0;
-  for (const phase of rules.actions[kind.slots[slot] ?? '']?.phases ?? []) {
-    run += (phase.dash ?? kind.speed * phase.move * 0.5) * phase.seconds;
-    for (const ref of phase.each ?? []) {
-      if (ref.use !== attackHit.name) continue;
-      const { area, damage } = attackHit.params.parse(ref.with);
-      if (damage <= 0) continue;
-      far = Math.max(far, run + (area.kind === 'cone' ? area.range : area.kind === 'sweep' ? area.length + area.half : kind.depth / 2 + area.grow));
-    }
-  }
-  return far;
-}
+const reachOf = (rules: Rules, id: string, slot: Slot) =>
+  Math.max(0, ...strokesOf(rules, id, slot).flatMap((s) => (s.damage > 0 ? [s.ahead + farOf(s, rules.kinds[id]!)] : [])));
 
 /**
  * Plays like somebody at a keyboard: it says which keys are down, and knows only what a player in its place could see. It
  * hides, moves to another place after a while, goes for whoever shows eyes, and now and then strikes at something that only
- * might be somebody.
+ * might be somebody. It keeps clear of the people of the house, and runs from them when they are after somebody.
  */
 export class Computer {
   private readonly random: RandomState;
@@ -91,6 +96,10 @@ export class Computer {
   private reaches: Record<Slot, number> | null = null;
   private last = { x: 0, y: 0, tick: 0 };
   private aside: { mx: number; my: number; until: number } | null = null;
+  /** How near the danger was at the last look. */
+  private fear = Infinity;
+  /** Those it sees who are not to be touched. */
+  private delicate: SeenBody[] = [];
   private pulls: { door: string; since: number; open: number } | null = null;
 
   constructor(seed: number, temper = USUAL) {
@@ -112,19 +121,28 @@ export class Computer {
       this.looksAt = world.tick + toTicks(world, LOOK);
       this.look(world, rules, body);
     }
-    return this.carryOut(world, rules, body);
+    return this.around(body, this.carryOut(world, rules, body));
   }
 
   /** Sees who is there and makes up its mind. */
   private look(world: World, rules: Rules, body: Body) {
-    const seen = viewOf(world, rules, body).bodies.filter((b) => !rules.kinds[b.kind]!.npc && !this.temper.spares?.(b.key));
+    const all = viewOf(world, rules, body).bodies;
+    const around = all.filter((b) => !rules.kinds[b.kind]!.npc);
+    const seen = around.filter((b) => !this.temper.spares?.(b.key));
     this.notice(world, seen);
+    this.delicate = all.filter((b) => rules.mode.triggers.some((t) => t.npc === b.kind));
+    const danger = all.filter((b) => isOnTheHunt(rules, b) && gapTo(body, b) < FEAR).toSorted((a, b) => gapTo(body, a) - gapTo(body, b))[0];
+    if (!danger) this.fear = Infinity;
     const plan = this.plan!;
+    if (plan.do === 'duck' && plan.down) return;
+    if (danger && this.isAfraid(body, danger)) return this.flee(world, rules, body, danger);
+    if (plan.do === 'flee') return void (this.plan = { do: 'hide' });
+    if (plan.do === 'duck') return;
     if (plan.do === 'hunt') return this.goOnHunting(world, body, plan, seen);
     const foe = this.nearestFoe(world, body, seen);
     if (foe && (plan.do !== 'wait' || this.isInReach(rules, body, foe))) return this.hunt(world, foe, true);
     if (plan.do === 'wait') {
-      if (world.tick >= plan.until) this.goSomewhere(world, body);
+      if (world.tick >= plan.until && !this.goBeneath(world, rules, body, around)) this.goSomewhere(world, body);
       return;
     }
     if (plan.do !== 'go') return;
@@ -182,6 +200,62 @@ export class Computer {
     if (this.isStuck(world, body)) plan.path = this.wayTo(world, body, plan.at);
   }
 
+  /** Off to something that it can go beneath, if it is made for that and wants to. */
+  private goBeneath(world: World, rules: Rules, body: Body, around: SeenBody[]): boolean {
+    const skill = rules.kinds[body.kind]!.slots.skill ?? '';
+    if (!rules.actions[skill]?.phases.some((phase) => phase.under) || body.actor!.cooldowns[skill]! > 0) return false;
+    const covers = around.filter((b) => fitsBeneath(body, rules.kinds[b.kind]!) && isLevel(body, b) && gapTo(body, b) > 0.3 && gapTo(body, b) < COVER_WITHIN);
+    if (covers.length === 0 || !this.chance(DUCKS)) return false;
+    const { x, y, z } = covers[Math.floor(this.between([0, covers.length]))]!;
+    this.plan = { do: 'duck', at: { x, y, z }, path: this.wayTo(world, body, { x, y, z }), since: world.tick, down: false };
+    return true;
+  }
+
+  /** Hidden it is one piece of furniture among many, unless somebody comes straight at it. */
+  private isAfraid(body: Body, danger: SeenBody) {
+    const [gap, before] = [gapTo(body, danger), this.fear];
+    this.fear = gap;
+    return !body.actor!.hidden || (gap < TOO_NEAR && gap < before);
+  }
+
+  /** To the place farthest from somebody of those that it reaches before them. */
+  private flee(world: World, rules: Rules, body: Body, from: SeenBody) {
+    const { speed } = rules.kinds[from.kind]!;
+    const { plan } = this;
+    if (plan?.do === 'flee' && plan.path.length > 0 && lead(body, plan.path, from, speed) > ARMS_LENGTH) return void (plan.from = from);
+    const here = storeyOf(world.storeys, body.z);
+    const floors = world.solids.filter((s) => s.stand && s.storey === here && s.top === world.storeys[here]);
+    let best: number[] = [];
+    let farthest = -Infinity;
+    for (let attempt = 0, ways = 0; attempt < 24 && ways < MOST_WAYS && floors.length > 0; attempt++) {
+      const f = floors[Math.floor(this.between([0, floors.length]))]!;
+      const goal = { x: this.between([f.x - f.hx, f.x + f.hx]), y: this.between([f.y - f.hy, f.y + f.hy]), z: f.top };
+      const far = length(goal.x - body.x, goal.y - body.y);
+      if (far < WALK[0] / 2 || far > WALK[1]) continue;
+      const path = this.wayTo(world, body, goal);
+      ways++;
+      if (path.length === 0) continue;
+      const ahead = lead(body, path, from, speed);
+      const good = ahead > ARMS_LENGTH ? length(goal.x - from.x, goal.y - from.y) : ahead - ARMS_LENGTH;
+      if (good > farthest) [best, farthest] = [path, good];
+    }
+    this.plan = { do: 'flee', path: best, from };
+  }
+
+  /** Turns aside from those who are not to be touched. */
+  private around(body: Body, intent: Intent): Intent {
+    if (intent.press || (intent.mx === 0 && intent.my === 0)) return intent;
+    for (const b of this.delicate) {
+      const [dx, dy] = [b.x - body.x, b.y - body.y];
+      const far = length(dx, dy) || 1;
+      const ahead = (dx * intent.mx + dy * intent.my) / far;
+      if (far > BERTH || ahead < 0.3) continue;
+      const side = intent.mx * dy - intent.my * dx > 0 ? 1 : -1;
+      return { ...intent, mx: (dy / far) * side, my: (-dx / far) * side };
+    }
+    return intent;
+  }
+
   private isStuck(world: World, body: Body) {
     const isBusy = body.actor!.action !== null || this.aside !== null;
     if (isBusy || length(body.x - this.last.x, body.y - this.last.y) > 0.25) this.last = { x: body.x, y: body.y, tick: world.tick };
@@ -232,11 +306,33 @@ export class Computer {
       case 'hide':
         if (actor.hidden) this.plan = { do: 'wait', until: world.tick + toTicks(world, this.between(WAIT)) };
         return actor.hidden || actor.action ? STILL : { ...STILL, press: 'hide' };
+      case 'flee':
+        return this.follow(world, body, plan.path) ?? awayFrom(body, plan.from);
       case 'go':
         return this.follow(world, body, plan.path) ?? ((this.plan = { do: 'hide' }), STILL);
+      case 'duck':
+        return this.duck(world, body, plan);
       case 'hunt':
         return this.strike(world, rules, body, plan);
     }
+  }
+
+  /** Goes near, ducks, and stays beneath the middle until it is hidden. */
+  private duck(world: World, body: Body, plan: Extract<Plan, { do: 'duck' }>): Intent {
+    const actor = body.actor!;
+    const [dx, dy] = [plan.at.x - body.x, plan.at.y - body.y];
+    const far = length(dx, dy);
+    const isOver = plan.down && !actor.action;
+    if (isOver || world.tick - plan.since > toTicks(world, HUNT)) {
+      this.plan = { do: 'hide' };
+      return STILL;
+    }
+    if (!plan.down) {
+      if (far > DUCK_FROM) return this.follow(world, body, plan.path) ?? { mx: dx / far, my: dy / far };
+      plan.down = true;
+      return { mx: dx / far, my: dy / far, press: 'skill' };
+    }
+    return far < 0.06 ? STILL : { mx: dx / Math.max(far, 0.3), my: dy / Math.max(far, 0.3) };
   }
 
   /** Towards the prey, and at it as soon as it can be reached. */
@@ -294,6 +390,23 @@ export class Computer {
     const far = length(mover.travelX, mover.travelY);
     return { mx: mover.travelX / far, my: mover.travelY / far, use: true };
   }
+}
+
+/** Somebody of the house who is after somebody, as everybody can see from how they behave. */
+const isOnTheHunt = (rules: Rules, { kind, alive }: SeenBody) => rules.kinds[kind]!.npc?.hurries?.includes(alive?.action?.id.split('.').at(-1) ?? '') === true;
+function awayFrom(body: Body, { x, y }: Place): Intent {
+  const far = length(body.x - x, body.y - y) || 1;
+  return { mx: (body.x - x) / far, my: (body.y - y) / far };
+}
+/** How much room is left at the narrowest place of a way, metres, if somebody goes straight for that place. */
+function lead(body: Body, path: number[], from: Place, speed: number) {
+  let [x, y, gone, least] = [body.x, body.y, 0, Infinity];
+  for (let i = 0; i < path.length; i += 3) {
+    gone += length(path[i]! - x, path[i + 1]! - y);
+    [x, y] = [path[i]!, path[i + 1]!];
+    least = Math.min(least, length(x - from.x, y - from.y) - (gone / body.speed) * speed);
+  }
+  return least;
 }
 
 /** Whoever stands clearly higher or lower cannot be struck. */

@@ -62,6 +62,7 @@ export function advanceAction(world: World, rules: Rules, body: Body) {
   const phase = def.phases[running.phase]!;
   const total = toTicks(world, phase.seconds);
   const progress = (running.ticks + 1) / total;
+  if (phase.aim !== undefined) [running.dx, running.dy] = [body.ux, body.uy];
   const run = (moment: 'enter' | 'each' | 'exit') => {
     for (const ref of phase[moment] ?? []) rules.effects[ref.use]!.run({ world, rules, body, action: running, progress }, ref.with);
   };

@@ -24,6 +24,9 @@ export const makeNpc = (world: World, body: Body, more: Partial<Npc> = {}): Npc 
   knows: true,
   path: [],
   pathTick: -1e9,
+  wasX: body.x,
+  wasY: body.y,
+  stuck: 0,
   homeX: body.x,
   homeY: body.y,
   homeZ: body.z,
@@ -68,13 +71,20 @@ export function noticeTouches(world: World, rules: Rules) {
 /** Closer than this counts as touching, metres. */
 const TOUCH = 0.04;
 
-/** Crawls about, rests, and turns away from whatever is in the way. Never goes over an edge. */
+/** Somebody is on the way because of this one, or in the house already. */
+const isCaredFor = (world: World, { id }: Body) => world.summons.some((s) => s.source === id) || world.bodies.some((b) => b.npc?.source === id);
+
+/**
+ * Crawls about, rests, and turns away from whatever is in the way. Never goes over an edge. Once upset it cries until
+ * somebody has soothed it, or for a while if nobody comes.
+ */
 export const wander = brain({
   name: 'wander',
   params: z.strictObject({ go: z.tuple([z.number(), z.number()]), rest: z.tuple([z.number(), z.number()]) }),
   think({ world, body, npc }, { go, rest }) {
     if (world.tick >= npc.until) {
-      if (npc.state === 'crawl') return become(world, npc, 'sit', between(world, rest));
+      if (npc.state === 'cry' && isCaredFor(world, body)) return;
+      if (npc.state === 'crawl' || npc.state === 'cry') return become(world, npc, 'sit', between(world, rest));
       turnAround(world, npc);
       become(world, npc, 'crawl', between(world, go));
     }
@@ -97,23 +107,44 @@ const catcherParams = z.strictObject({
   sight: z.number(),
   eye: z.number(),
   reach: z.number(),
-  /** Seconds from catching to striking. */
+  /** Seconds from catching to striking, and what it takes to enjoy that. */
   strike: z.number(),
+  gloat: z.number(),
   /** Seconds it looks around when the target is gone. */
   puzzled: z.number(),
+  /** Seconds until whoever was upset is quiet again. */
+  soothe: z.number(),
+  /** Share of its speed at which it goes when there is no hurry any more. */
+  calm: z.number(),
   repath: z.number(),
 });
+/** Near enough to whoever cries, from middle to middle, metres. */
+const BESIDE = 0.8;
 
-/** Comes in, goes for one target, breaks it, and leaves again. A target that hid in time, unseen and far enough away, is safe. */
+/**
+ * Comes in, goes for one target, breaks it, soothes whoever it was called for and everybody else who cries, and leaves
+ * again. A target that hid in time, unseen and far enough away, is safe unless it shows itself while somebody is still
+ * looking around.
+ */
 export const catcher = brain({
   name: 'catcher',
   params: catcherParams,
   think(context, p) {
     const { world, rules, body, npc } = context;
     const target = world.bodies.find((b) => b.id === npc.target);
-    if (npc.state === 'new') become(world, npc, 'chase');
+    const source = world.bodies.find((b) => b.id === npc.source);
     if (npc.state === 'chase' && target && npc.knows && escaped(context, target, p)) npc.knows = false;
-    if (npc.state === 'chase' && (!target || !npc.knows)) become(world, npc, target ? 'search' : 'leave');
+    if (npc.state === 'chase' && (!target || !npc.knows)) become(world, npc, 'search');
+    if (
+      (npc.state === 'search' || npc.state === 'puzzled') &&
+      target?.actor &&
+      !target.actor.hidden &&
+      looksNow(world, body) &&
+      sees(world, body, target, p.sight, p.eye)
+    ) {
+      npc.knows = true;
+      become(world, npc, 'chase');
+    }
 
     switch (npc.state) {
       case 'chase': {
@@ -131,29 +162,206 @@ export const catcher = brain({
       case 'strike':
         if (world.tick < npc.until) return;
         if (target) world.damage.push({ to: target.id, by: body.id, amount: Number.MAX_SAFE_INTEGER, cause: body.kind });
-        return become(world, npc, 'gloat', 0.8);
+        npc.target = null;
+        return become(world, npc, 'gloat', p.gloat);
       case 'gloat':
-        if (world.tick >= npc.until) become(world, npc, 'leave');
+        if (world.tick >= npc.until) become(world, npc, 'comfort');
         return;
-      case 'search': {
-        const source = world.bodies.find((b) => b.id === npc.source);
-        if (source && length(source.x - body.x, source.y - body.y) > 1.2 && walkTo(context, source, p.repath) === 'walks') return;
+      case 'search':
+        if (source && gap(source, body) > BESIDE + 0.4 && walkTo(context, source, p.repath) === 'walks') return;
         return become(world, npc, 'puzzled', p.puzzled);
-      }
       case 'puzzled':
-        if (world.tick >= npc.until) become(world, npc, 'leave');
+        if (world.tick >= npc.until) become(world, npc, 'comfort');
         return;
+      case 'comfort': {
+        npc.target = null;
+        if (source?.npc?.state !== 'cry' && !turnToNextCrying(world, body)) return become(world, npc, 'leave');
+        const crying = world.bodies.find((b) => b.id === npc.source)!;
+        const way = gap(crying, body) <= BESIDE ? 'there' : walkTo(context, crying, p.repath, p.calm);
+        if (way === 'walks') return;
+        if (way === 'there') return become(world, npc, 'soothe', p.soothe);
+        // No way there: then it has to stop by itself.
+        npc.source = null;
+        return become(world, npc, 'leave');
+      }
+      case 'soothe':
+        if (source?.npc?.state === 'cry') {
+          facing(body, source.x - body.x, source.y - body.y);
+          if (world.tick < npc.until) return;
+          become(world, source.npc, 'sit', 2);
+        }
+        return become(world, npc, 'comfort');
       case 'leave':
-        if (length(npc.homeX - body.x, npc.homeY - body.y) > 0.5 && walkTo(context, { x: npc.homeX, y: npc.homeY, z: npc.homeZ }, p.repath) === 'walks') return;
+        if (length(npc.homeX - body.x, npc.homeY - body.y) > 0.5 && walkTo(context, { x: npc.homeX, y: npc.homeY, z: npc.homeZ }, p.repath, p.calm) === 'walks')
+          return;
         world.bodies = world.bodies.filter((b) => b !== body);
     }
   },
 });
+const gap = (a: Body, b: Body) => length(a.x - b.x, a.y - b.y);
+
+/** The nearest of those who still cry and for whom nobody else is there. */
+function turnToNextCrying(world: World, body: Body): boolean {
+  const crying = world.bodies.filter((b) => b.npc?.state === 'cry' && !isCaredFor(world, b)).toSorted((a, b) => gap(a, body) - gap(b, body))[0];
+  Object.assign(body.npc!, { source: crying?.id ?? null, path: [], pathTick: -1e9 });
+  return crying !== undefined;
+}
+
+/** Looking around takes work, so everybody does it only now and then, and not all in the same tick. */
+const LOOKS_EVERY = 6;
+const looksNow = (world: World, body: Body) => (world.tick + body.id) % LOOKS_EVERY === 0;
+
+const span = z.tuple([z.number(), z.number()]);
+const hunterParams = z.strictObject({
+  /** Seconds that it rests, and metres that it then walks to another place. */
+  rest: span,
+  roam: span,
+  /** How far it sees, metres, and the cosine of half the angle. */
+  sight: z.number(),
+  view: z.number(),
+  eye: z.number(),
+  /** Seconds from noticing somebody to running. */
+  notice: z.number(),
+  /** Farther away than this, metres, it loses interest. */
+  giveUp: z.number(),
+  reach: z.number(),
+  /** Seconds that a bite takes. Whoever gets out of reach meanwhile is not hurt. */
+  bite: z.number(),
+  happy: z.number(),
+  /** Seconds it looks around when the target is gone. */
+  puzzled: z.number(),
+  /** Share of its speed at which it walks about. */
+  calm: z.number(),
+  repath: z.number(),
+});
+type HunterParams = z.infer<typeof hunterParams>;
+/** Metres that are left between it and the furniture it walks around. */
+const BERTH = 0.1;
+/** As much of the house is looked through for a way as is worth it. */
+const MOST_PLACES = 3000;
+
+/**
+ * Lives in the house, walks about and rests. Goes for furniture that it sees alive; hidden furniture is furniture. It loses
+ * whoever hides out of its sight or gets far enough away, and cannot open doors.
+ */
+export const hunter = brain({
+  name: 'hunter',
+  params: hunterParams,
+  think(context, p) {
+    const { world, body, npc } = context;
+    const isCalm = ['new', 'sit', 'stroll', 'puzzled'].includes(npc.state);
+    if (isCalm && looksNow(world, body)) {
+      const prey = nearestInView(world, body, p);
+      if (prey) {
+        Object.assign(npc, { target: prey.id, knows: true, path: [], pathTick: -1e9 });
+        facing(body, prey.x - body.x, prey.y - body.y);
+        return become(world, npc, 'notice', p.notice);
+      }
+    }
+    const target = world.bodies.find((b) => b.id === npc.target);
+    if (npc.target !== null && (!target || isLost(context, target, p))) return forget(world, npc, p);
+    switch (npc.state) {
+      case 'new':
+        return become(world, npc, 'sit', between(world, p.rest));
+      case 'sit':
+      case 'puzzled':
+      case 'happy':
+        if (world.tick >= npc.until) strollOff(context, p);
+        return;
+      case 'stroll':
+        if (followPath(context, p.calm, false) !== 'walks') become(world, npc, 'sit', between(world, p.rest));
+        return;
+      case 'notice':
+        if (world.tick >= npc.until) become(world, npc, 'chase');
+        return;
+      case 'chase':
+        if (isWithin(body, target!, p.reach)) return become(world, npc, 'bite', p.bite);
+        if (!runAfter(context, target!, p)) forget(world, npc, p);
+        return;
+      case 'bite':
+        facing(body, target!.x - body.x, target!.y - body.y);
+        if (world.tick < npc.until) return;
+        // A little farther than where it began, or hardly anybody would ever be caught.
+        if (!isWithin(body, target!, p.reach + 0.15)) return become(world, npc, 'chase');
+        world.damage.push({ to: target!.id, by: body.id, amount: Number.MAX_SAFE_INTEGER, cause: body.kind });
+        npc.target = null;
+        return become(world, npc, 'happy', p.happy);
+    }
+  },
+});
+
+/** Higher than this above its feet it cannot bite, metres. */
+const JAWS = 0.5;
+const isWithin = (body: Body, target: Body, reach: number) => Math.abs(target.z - body.z) <= JAWS && distanceTo(target, body.x, body.y) < reach;
+
+function forget(world: World, npc: Npc, { puzzled }: HunterParams) {
+  npc.target = null;
+  npc.path = [];
+  become(world, npc, 'puzzled', puzzled);
+}
+
+/** The nearest player's furniture that shows eyes where it looks. */
+function nearestInView(world: World, body: Body, { sight, view, eye }: HunterParams): Body | null {
+  const inFront = (b: Body) => {
+    const far = gap(b, body);
+    return far <= sight + Math.max(b.hx, b.hy) && (b.x - body.x) * body.ux + (b.y - body.y) * body.uy >= far * view;
+  };
+  const alive = world.bodies.filter((b) => b.actor && !b.actor.hidden && inFront(b)).toSorted((a, b) => gap(a, body) - gap(b, body));
+  return alive.find((b) => sees(world, body, b, sight, eye)) ?? null;
+}
+
+/** Whether the target has got away: far enough, or hidden just now where it could not be seen. */
+function isLost({ world, body }: BrainContext, target: Body, { giveUp, sight, eye }: HunterParams) {
+  if (gap(target, body) + 2 * Math.abs(target.z - body.z) > giveUp) return true;
+  return target.actor?.hidden === true && target.actor.hiddenTick === world.tick && !sees(world, body, target, sight, eye);
+}
+
+/** Straight at the target where nothing is in between, and otherwise along a way. False if there is none. */
+function runAfter(context: BrainContext, target: Body, { sight, eye, repath }: HunterParams): boolean {
+  const { world, body, npc } = context;
+  if (looksNow(world, body)) npc.knows = sees(world, body, target, sight, eye);
+  if (npc.knows) {
+    const { x, y } = body;
+    const far = gap(target, body) || 1;
+    const [wx, wy] = [((target.x - x) / far) * body.speed, ((target.y - y) / far) * body.speed];
+    const trial: Body = { ...body, npc: null };
+    moveUnderOwnPower(world, trial, wx, wy);
+    // Not over an edge, and not against something low that can be seen over.
+    if (!trial.fall && length(trial.x - x, trial.y - y) > (0.3 * body.speed) / world.hz) {
+      npc.path = [];
+      moveUnderOwnPower(world, body, wx, wy);
+      return true;
+    }
+  }
+  if (npc.path.length === 0 || world.tick - npc.pathTick >= toTicks(world, repath)) {
+    npc.path = findPath(world, body, target, { most: MOST_PLACES }).slice(3);
+    npc.pathTick = world.tick;
+  }
+  return followPath(context, 1, false) === 'walks';
+}
+
+function strollOff(context: BrainContext, { rest, roam }: HunterParams) {
+  const { world, body, npc } = context;
+  const storey = storeyOf(world.storeys, body.z);
+  const floors = world.solids.filter((s) => s.stand && s.storey === storey && s.top === world.storeys[storey]);
+  npc.path = [];
+  for (let attempt = 0; attempt < 10 && floors.length > 0; attempt++) {
+    const f = floors[Math.floor(nextRandom(world.random.play!) * floors.length)]!;
+    const goal = { x: between(world, [f.x - f.hx, f.x + f.hx]), y: between(world, [f.y - f.hy, f.y + f.hy]), z: f.top };
+    const far = length(goal.x - body.x, goal.y - body.y);
+    if (far < roam[0] || far > roam[1]) continue;
+    const avoid = world.bodies.filter((b) => !b.npc && sameStorey(world, b.z, body.z));
+    npc.path = findPath(world, body, goal, { most: MOST_PLACES, avoid, berth: Math.min(body.hx, body.hy) + BERTH }).slice(3);
+    break;
+  }
+  if (npc.path.length > 0) become(world, npc, 'stroll');
+  else become(world, npc, 'sit', between(world, rest));
+}
 
 /** Whether the target has just got away: hidden, far enough from the source, and not in sight at that moment. */
 function escaped({ world, body, npc }: BrainContext, target: Body, p: z.infer<typeof catcherParams>) {
   if (!target.actor?.hidden || target.actor.hiddenTick !== world.tick) return false;
-  return farFromSource(world, npc.source, target, p.escape) && !personSees(world, body, target, p.sight, p.eye);
+  return farFromSource(world, npc.source, target, p.escape) && !sees(world, body, target, p.sight, p.eye);
 }
 
 function farFromSource(world: World, source: number | null, target: Body, distance: number) {
@@ -161,7 +369,8 @@ function farFromSource(world: World, source: number | null, target: Body, distan
   return !from || !sameStorey(world, from.z, target.z) || length(from.x - target.x, from.y - target.y) >= distance;
 }
 
-function personSees(world: World, person: Body, target: Body, range: number, eyeHeight: number) {
+/** Whether one of the people could see the target now, wherever they are looking. */
+function sees(world: World, person: Body, target: Body, range: number, eyeHeight: number) {
   if (!sameStorey(world, person.z, target.z)) return false;
   const storey = storeyOf(world.storeys, person.z);
   const fixed = world.solids.filter((s) => s.blocksSight && s.storey === storey).map((s): Blocker => ({ ...s, key: s.id }));
@@ -180,7 +389,8 @@ function facing(body: Body, x: number, y: number) {
 /** Seconds between two looks for a way at the end of the last one. */
 const PAUSE = 0.2;
 /** Walks along a path, sliding doors open on the way, until it is as near as anybody can get, or there is no way. */
-function walkTo({ world, body, npc }: BrainContext, goal: { x: number; y: number; z: number }, repath: number): 'walks' | 'there' | 'lost' {
+function walkTo(context: BrainContext, goal: { x: number; y: number; z: number }, repath: number, share = 1): 'walks' | 'there' | 'lost' {
+  const { world, body, npc } = context;
   if (world.tick - npc.pathTick >= toTicks(world, npc.path.length === 0 ? PAUSE : repath)) {
     const path = findPath(world, body, goal);
     npc.pathTick = world.tick;
@@ -188,26 +398,49 @@ function walkTo({ world, body, npc }: BrainContext, goal: { x: number; y: number
     npc.path = path.slice(3);
     if (npc.path.length === 0) return path.length === 0 ? 'lost' : 'there';
   }
-  let left = body.speed / world.hz;
-  const { x, y } = body;
+  followPath(context, share, true);
+  return 'walks';
+}
+
+/** Seconds that it walks against something before it gives up. */
+const STUCK = 0.5;
+/** The next bit of the path at a share of its speed. Whoever cannot open doors comes to a stop at one that is shut. */
+function followPath({ world, body, npc }: BrainContext, share: number, opensDoors: boolean): 'walks' | 'there' | 'blocked' {
+  if (npc.path.length === 0) return 'there';
+  let left = (body.speed * share) / world.hz;
+  const { x, y, z } = body;
+  npc.stuck = length(x - npc.wasX, y - npc.wasY) < 0.3 * left ? npc.stuck + 1 : 0;
+  [npc.wasX, npc.wasY] = [x, y];
+  if (npc.stuck > toTicks(world, STUCK)) {
+    npc.stuck = 0;
+    npc.path = [];
+    return 'blocked';
+  }
   while (left > 0 && npc.path.length > 0) {
     const [px, py, pz] = npc.path as [number, number, number];
     const d = length(px - body.x, py - body.y);
     if (d > 1e-6) facing(body, px - body.x, py - body.y);
     if (d > left) {
-      const share = left / d;
-      body.x += (px - body.x) * share;
-      body.y += (py - body.y) * share;
-      body.z += (pz - body.z) * share;
+      const part = left / d;
+      body.x += (px - body.x) * part;
+      body.y += (py - body.y) * part;
+      body.z += (pz - body.z) * part;
       break;
     }
     [body.x, body.y, body.z] = [px, py, pz];
     npc.path.splice(0, 3);
     left -= d;
   }
+  if (opensDoors) openDoors(world, body);
+  else if (
+    world.movers.some((m) => contact({ ...body, hy: Math.min(body.hx, body.hy) }, panelOf(world, m)) && sameStorey(world, body.z, panelOf(world, m).bottom))
+  ) {
+    Object.assign(body, { x, y, z });
+    npc.path = [];
+    return 'blocked';
+  }
   body.travelX = body.x - x;
   body.travelY = body.y - y;
-  openDoors(world, body);
   return 'walks';
 }
 
@@ -223,15 +456,39 @@ function openDoors(world: World, body: Body) {
   }
 }
 
-/** Somebody hears it and comes running, unless they are after the same furniture already. */
+/** Makes whoever was touched cry. */
+export const upset = reaction({
+  name: 'upset',
+  /** Seconds after which it stops by itself. */
+  params: z.strictObject({ seconds: z.number().positive() }),
+  run({ world, person }, { seconds }) {
+    const npc = person.npc!;
+    if (npc.state === 'cry') npc.until = world.tick + toTicks(world, seconds);
+    else become(world, npc, 'cry', seconds);
+  },
+});
+
+/** Makes whoever was touched turn round to see who it was. Hidden furniture is nobody: turning to it would give it away. */
+export const startle = reaction({
+  name: 'startle',
+  params: z.strictObject({}),
+  run({ body, person }) {
+    if (person.npc!.target === null && !body.actor!.hidden) facing(person, body.x - person.x, body.y - person.y);
+  },
+});
+
+/** Somebody hears it and comes running, unless they are after the same furniture already. Whoever is in the house and has nobody to go after turns round at once. */
 export const summon = reaction({
   name: 'summon',
   params: z.strictObject({ kind: z.string(), seconds: z.number().positive(), entrance: z.string(), escape: z.number() }),
   run({ world, body, person }, { kind, seconds }) {
-    const coming = world.summons.some((s) => s.target === body.id) || world.bodies.some((b) => b.npc?.target === body.id);
+    const coming = world.summons.some((s) => s.target === body.id) || world.bodies.some((b) => b.kind === kind && b.npc?.target === body.id);
     if (coming) return;
-    world.summons.push({ kind, tick: world.tick + toTicks(world, seconds), target: body.id, source: person.id, knows: true });
     world.events.push({ type: 'summoned', target: body.id, source: person.id });
+    const free = world.bodies.filter((b) => b.kind === kind && b.npc?.target === null).toSorted((a, b) => gap(a, body) - gap(b, body))[0];
+    if (!free) return void world.summons.push({ kind, tick: world.tick + toTicks(world, seconds), target: body.id, source: person.id, knows: true });
+    Object.assign(free.npc!, { target: body.id, source: person.id, knows: true, path: [], pathTick: -1e9 });
+    become(world, free.npc!, 'chase');
   },
 });
 
@@ -249,10 +506,10 @@ export function admitPeople(world: World, rules: Rules, makeBody: (kind: string,
     const door = world.entrances.find((e) => e.tags.includes(settings.entrance)) ?? world.entrances[0];
     const place = door ?? world.bodies.find((b) => b.id === s.source) ?? { x: 0, y: 0, z: 0 };
     const body = makeBody(s.kind, nextBodyId(world), place.x, place.y, place.z);
-    body.npc = makeNpc(world, body, { target: s.target, source: s.source, knows: s.knows });
+    body.npc = makeNpc(world, body, { state: 'chase', target: s.target, source: s.source, knows: s.knows });
     world.bodies.push(body);
   }
 }
 
-export const builtInBrains = [wander, catcher];
-export const builtInReactions = [summon];
+export const builtInBrains = [wander, catcher, hunter];
+export const builtInReactions = [summon, startle, upset];

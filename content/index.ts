@@ -11,10 +11,13 @@ export * from './base.ts';
 export * from './characters.ts';
 export { problemsWith } from './check_house.ts';
 export * from './houses.ts';
+export * from './marks.ts';
 export * from './materials.ts';
 export * from './modes.ts';
+export { breeds } from './npc/dogs.ts';
 export * from './settings.ts';
 export * from './shared_looks.ts';
+export * from './things.ts';
 export * from './tuning.ts';
 export type * from './types.ts';
 
@@ -85,10 +88,21 @@ function kindOf(f: Tuned, shared: Abilities): Kind {
 }
 
 /** People have nothing to do with what is tuned for furniture. */
-function personKind(p: Person): Kind {
+function personKind(p: Person, shared: Abilities): Kind {
   const { sight = BASE.sight } = p.person.brain.with as { sight?: number };
   const fall = { safe: BASE.safeFall, action: slideDoor.id };
-  return { id: p.id, ...p.size, ...bodyOf(BASE), sight, hop: 0, speed: p.speed, stepUp: 0, slots: {}, fall, npc: p.person };
+  return {
+    id: p.id,
+    ...p.size,
+    ...bodyOf(BASE),
+    sight,
+    hop: 0,
+    speed: typeof p.speed === 'number' ? p.speed : p.speed.share * shared.speed,
+    stepUp: 0,
+    slots: {},
+    fall,
+    npc: p.person,
+  };
 }
 
 /** The rules of a match: the content with `numbers` on top, played in `mode`. */
@@ -97,7 +111,7 @@ export function makeRules(mode: Mode = classic, numbers: Numbers = PUBLISHED): R
   const { shared, furniture, people } = content;
   return defineRules({
     actions: [slideDoor, ...furniture.flatMap((f) => actionsOf(f, shared))],
-    kinds: [...furniture.map((f) => kindOf(f, shared)), ...people.map(personKind)],
+    kinds: [...furniture.map((f) => kindOf(f, shared)), ...people.map((p) => personKind(p, shared))],
     effects: builtInEffects,
     endings: builtInEndings,
     brains: builtInBrains,
