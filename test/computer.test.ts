@@ -78,6 +78,18 @@ describe('a computer player', () => {
     }
   });
 
+  it('asks anew all the time whom it is to leave alone', () => {
+    const w = worldOf();
+    const me = put(w, 'sofa', 3, 5);
+    const foe = put(w, 'pouf', 6, 5, { hidden: false });
+    let isSpared = true;
+    const players = new Map([[me.id, new Computer(2, { boldness: 1, spares: () => isSpared })]]);
+    expect(strikes(play(w, players, 25))).toEqual([]);
+    isSpared = false;
+    play(w, players, 25);
+    expect(w.bodies).not.toContain(foe);
+  });
+
   it('changes places, slides doors open on its way, and hides again', () => {
     let doors = 0;
     let hidden = 0;
