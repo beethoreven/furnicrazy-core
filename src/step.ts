@@ -14,9 +14,9 @@ const REAL_MOVE = 0.25;
 
 /** Advances the match by one tick. `intents` is keyed by body id. */
 export function step(world: World, rules: Rules, intents: ReadonlyMap<number, Intent>) {
-  if (world.winners) return;
-  world.tick++;
   world.events = [];
+  if (world.over) return;
+  world.tick++;
   for (const body of world.bodies) {
     body.travelX = body.travelY = 0;
     if (body.actor) act(world, rules, body, intents.get(body.id));
@@ -32,8 +32,8 @@ export function step(world: World, rules: Rules, intents: ReadonlyMap<number, In
   noticeTouches(world, rules);
   admitPeople(world, rules, (kind, id, x, y, z) => makeBody(rules.kinds[kind]!, id, x, y, z, '', [1, 0], null));
   settleDamage(world, rules);
-  const { use, with: params } = rules.mode.victory;
-  world.winners = rules.victories[use]!.decide(world, params) ?? (timeIsUp(world, rules) ? world.bodies.filter((b) => b.actor).map((b) => b.id) : null);
+  const { use, with: params } = rules.mode.ending;
+  world.over = timeIsUp(world, rules) || rules.endings[use]!.isOver(world, params);
 }
 
 const timeIsUp = (world: World, { mode }: Rules) => mode.seconds !== null && world.tick >= mode.seconds * world.hz;
@@ -105,9 +105,13 @@ function move(world: World, rules: Rules, body: Body, intent: Intent | undefined
   return wx !== 0 || wy !== 0;
 }
 
-/** All damage of a tick lands together, so the order of bodies never decides who wins a trade. */
+/**
+ * All damage of a tick lands together, so the order of bodies never decides who wins a trade. It counts for everybody who
+ * struck in the tick in which something breaks.
+ */
 function settleDamage(world: World, rules: Rules) {
   const gone: number[] = [];
+  const isPlayer = (id: number) => world.bodies.some((b) => b.id === id && b.actor);
   for (const { to, by, amount, cause } of world.damage) {
     const body = world.bodies.find((b) => b.id === to);
     if (!body?.actor) continue;
@@ -118,7 +122,9 @@ function settleDamage(world: World, rules: Rules) {
     if (rules.mode.hurtReveals) reveal(world, body);
     if (before > 0 && body.actor.hp <= 0) {
       gone.push(to);
-      world.events.push({ type: 'eliminated', body: to, by, cause });
+      const strikers = new Set(world.damage.filter((d) => d.to === to && d.by !== to && d.amount > 0 && isPlayer(d.by)).map((d) => d.by));
+      for (const id of strikers) world.broke[id] = (world.broke[id] ?? 0) + 1;
+      world.events.push({ type: 'eliminated', body: to, by: [...strikers], cause });
     }
   }
   world.damage = [];

@@ -3,7 +3,7 @@ import { toTicks } from './actions.ts';
 import { length, rotate } from './math.ts';
 import type { Body, World } from './model.ts';
 import { slide } from './movers.ts';
-import { effect, victory, type EffectContext } from './rules.ts';
+import { effect, ending, type EffectContext } from './rules.ts';
 import { contact, distanceTo, type Placed } from './shapes.ts';
 
 const area = z.discriminatedUnion('kind', [
@@ -103,15 +103,12 @@ export const targetSlide = effect({
   },
 });
 
-export const lastStanding = victory({
+/** There is nobody left to break. */
+export const lastStanding = ending({
   name: 'last.standing',
   params: z.strictObject({}),
-  decide(world) {
-    const left = world.bodies.filter((b) => b.actor);
-    if (left.length > 1) return null;
-    return left.length === 1 ? [left[0]!.id] : (world.out.at(-1) ?? []);
-  },
+  isOver: (world) => world.bodies.filter((b) => b.actor).length <= 1,
 });
 
 export const builtInEffects = [attackHit, selfHide, selfStepUp, targetSlide];
-export const builtInVictories = [lastStanding];
+export const builtInEndings = [lastStanding];

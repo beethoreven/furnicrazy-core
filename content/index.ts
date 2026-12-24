@@ -1,4 +1,4 @@
-import { builtInEffects, builtInVictories } from '../src/effects.ts';
+import { builtInEffects, builtInEndings } from '../src/effects.ts';
 import type { ActionDef, Kind, Mode } from '../src/model.ts';
 import { builtInBrains, builtInReactions } from '../src/people.ts';
 import { defineRules, type Rules } from '../src/rules.ts';
@@ -85,7 +85,7 @@ export function makeRules(mode: Mode = classic, numbers: Numbers = PUBLISHED): R
     actions: [slideDoor, ...furniture.flatMap((f) => actionsOf(f, shared))],
     kinds: [...furniture.map((f) => kindOf(f, shared)), ...people.map(personKind)],
     effects: builtInEffects,
-    victories: builtInVictories,
+    endings: builtInEndings,
     brains: builtInBrains,
     reactions: builtInReactions,
     mode: content.mode,

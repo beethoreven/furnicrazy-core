@@ -7,15 +7,16 @@ export interface ModeFile {
   rules: Mode;
 }
 
-/** Everybody for themselves; the last player's furniture standing wins. */
+/** Everybody for themselves; the most points win. */
 export const classic: Mode = {
   id: 'classic',
   players: [2, 8],
   decoys: 4.2,
   framed: 6,
-  seconds: null,
+  seconds: 60,
+  points: { broke: 1, survived: 2 },
   hurtReveals: true,
-  victory: { use: 'last.standing' },
+  ending: { use: 'last.standing' },
   people: [],
   triggers: [],
 };
@@ -29,7 +30,13 @@ const babies: Mode = {
 };
 
 export const allModes: ModeFile[] = [
-  { name: '大亂鬥', about: '打壞其他人的傢俱，最後留下的獲勝。', rules: classic },
-  { name: '寶寶在家', about: '寶寶會到處爬。碰到寶寶，大人就衝進來把你打壞；離寶寶遠一點，趁大人沒看到時躲好才逃得掉。', rules: babies },
+  { name: '大亂鬥', about: '打壞越多對手，分數越高。', rules: classic },
+  {
+    name: '寶寶在家',
+    about: '寶寶會到處爬。碰到寶寶，大人就衝進來把你打壞；離寶寶遠一點，趁大人沒看到時躲好才逃得掉。被大人打壞的，誰都不加分。',
+    rules: babies,
+  },
 ];
+/** How points are given, in one sentence. */
+export const pointsInWords = ({ points }: Mode) => `打壞一個對手加 ${points.broke} 分，活到最後加 ${points.survived} 分，同分就同名次。`;
 export const modeById = (id: string) => (allModes.find((m) => m.rules.id === id) ?? allModes[0]!).rules;

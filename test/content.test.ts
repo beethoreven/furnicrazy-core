@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allFurniture, allHouses, allModes, allNpcs, allObjects, classic, demoHouse, makeRules, objectRules } from '../content/index.ts';
-import { builtInEffects, builtInVictories, defineRules, loadScene, type SceneFile } from '../src/index.ts';
+import { builtInEffects, builtInEndings, defineRules, loadScene, type SceneFile } from '../src/index.ts';
 
 const load = (change: (file: any) => void) => {
   const file = structuredClone(demoHouse) as SceneFile;
@@ -51,7 +51,7 @@ describe('content', () => {
       phases: [{ name: 'a', seconds: 1, move: 0, exit: [{ use: 'self.hidee' }] }],
     };
     expect(() =>
-      defineRules({ actions: [bad], kinds: [], effects: builtInEffects, victories: builtInVictories, brains: [], reactions: [], mode: classic }),
+      defineRules({ actions: [bad], kinds: [], effects: builtInEffects, endings: builtInEndings, brains: [], reactions: [], mode: classic }),
     ).toThrow('x.phases[0].exit[0]: unknown effect "self.hidee"');
   });
 });

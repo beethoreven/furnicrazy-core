@@ -103,11 +103,7 @@ describe('dials', () => {
 describe('the numbers mean what they say', () => {
   const longRoom = () =>
     worldOf(scene({ ...emptyHouse, size: [3000, 1000], surfaces: [{ id: 'floor', storey: 'ground', area: [0, 0, 3000, 1000], look: 'plank' }] }));
-  const alone = (numbers: Numbers) => {
-    const r = makeRules(classic, numbers);
-    for (const v of Object.values(r.victories)) r.victories[v.name] = { ...v, decide: () => null };
-    return r;
-  };
+  const alone = (numbers: Numbers) => endlessRules(classic, numbers);
   it('a dash goes as far', () => {
     for (const [metres, seconds] of [
       [2.2, 0.35],
@@ -255,17 +251,6 @@ describe('in a match', () => {
         expect(b.x > -1 && b.x < width + 1 && b.y > -1 && b.y < depth + 1, `${b.kind} left the house`).toBe(true);
       }
     }
-  });
-
-  it('ends when the time is up, with everybody left as winners', () => {
-    const timed = makeRules({ ...classic, seconds: 2 }, {});
-    const w = worldOf();
-    const [a, b] = [put(w, 'pouf', 7, 7), put(w, 'sofa', 9, 7)];
-    decoy(w, 'pouf', 10.5, 6);
-    run(w, 1.9, undefined, timed);
-    expect(w.winners).toBeNull();
-    run(w, 0.2, undefined, timed);
-    expect(w.winners).toEqual([a.id, b.id]);
   });
 });
 

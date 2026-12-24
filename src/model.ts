@@ -138,7 +138,8 @@ export type WorldEvent =
   /** A player's furniture and one of the people began to touch. */
   | { type: 'touch'; body: number; npc: number }
   | { type: 'summoned'; target: number; source: number }
-  | { type: 'eliminated'; body: number; by: number | null; cause: string };
+  /** `by`: the players it counts for, which is nobody if it was none of them. */
+  | { type: 'eliminated'; body: number; by: number[]; cause: string };
 export interface Damage {
   to: number;
   by: number;
@@ -164,7 +165,10 @@ export interface World {
   random: Record<string, RandomState>;
   /** Eliminated bodies, first out first; those out in the same tick share an entry. */
   out: number[][];
-  winners: number[] | null;
+  /** Body id -> how many opponents that player has broken. */
+  broke: Record<number, number>;
+  /** The match has ended, and nothing changes any more. */
+  over: boolean;
 }
 
 export type Slot = 'attack' | 'skill' | 'jump' | 'hide';
@@ -245,10 +249,13 @@ export interface Mode {
   decoys: number;
   /** How far around one's own furniture the picture reaches, in metres. The same for all, whatever they can see. */
   framed: number;
-  /** After this many seconds everybody who is left wins together; null for no limit. */
+  /** The match ends after this many seconds; null for no limit. */
   seconds: number | null;
+  /** What it is worth to break an opponent, and to be still whole at the end. */
+  points: { broke: number; survived: number };
   hurtReveals: boolean;
-  victory: Ref;
+  /** What else ends the match. */
+  ending: Ref;
   /** `count` in a small house, and in a large one as many as there are times `every` square metres of floor. */
   people: { kind: string; count: number; every: number }[];
   triggers: Trigger[];

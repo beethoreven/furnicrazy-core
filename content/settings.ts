@@ -1,6 +1,6 @@
 import { ANY, houses, practiceHouse } from './houses.ts';
 import type { Mode } from '../src/model.ts';
-import { allModes, modeById } from './modes.ts';
+import { allModes, classic, modeById } from './modes.ts';
 
 /** What the host of a room may change. The form in the lobby and the check on the server are both made from this list. */
 export interface RoomSetting {
@@ -14,6 +14,7 @@ export type SettingValue = string;
 /** Chosen for whatever the players of a room brought themselves: a house, or tuned numbers. */
 export const OWN = 'own';
 
+const lengthInWords = (seconds: number) => (seconds === 0 ? '不限' : seconds < 120 ? `${seconds} 秒` : `${seconds / 60} 分鐘`);
 const DECOYS: Record<string, number> = { few: 0.6, usual: 1, many: 1.7 };
 
 export const roomSettings: RoomSetting[] = [
@@ -43,13 +44,14 @@ export const roomSettings: RoomSetting[] = [
     ],
   },
   {
-    id: 'minutes',
-    name: '時間限制',
-    usual: '0',
-    options: [
-      { value: '0', name: '不限' },
-      ...['3', '5', '8', '12'].map((m) => ({ value: m, name: `${m} 分鐘`, about: '時間到的時候，還沒被打壞的人並列第一。' })),
-    ],
+    id: 'seconds',
+    name: '每場時間',
+    usual: String(classic.seconds ?? 0),
+    options: [classic.seconds ?? 0, 180, 300, 480, 720, 0].map((s) => ({
+      value: String(s),
+      name: lengthInWords(s),
+      about: s === 0 ? '打到只剩一件傢俱為止。' : '時間到就結算。',
+    })),
   },
   { id: 'numbers', name: '傢俱數值', usual: 'published', options: [{ value: 'published', name: '正式的' }] },
 ];
@@ -61,7 +63,8 @@ export const practiceSettings = (): Record<string, SettingValue> => ({ ...usualS
 /** The mode of a match as the room has set it up. */
 export function modeFor(settings: Record<string, SettingValue>): Mode {
   const mode = modeById(String(settings.mode));
-  return { ...mode, decoys: mode.decoys * (DECOYS[settings.decoys ?? 'usual'] ?? 1), seconds: Number(settings.minutes ?? 0) * 60 || null };
+  const seconds = settings.seconds === undefined ? mode.seconds : Number(settings.seconds) || null;
+  return { ...mode, decoys: mode.decoys * (DECOYS[settings.decoys ?? 'usual'] ?? 1), seconds };
 }
 
 /** The value if it is one of the options, or null. */

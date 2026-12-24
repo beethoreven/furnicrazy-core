@@ -72,7 +72,8 @@ export function createWorld(scene: Scene, seed: number): World {
     touching: [],
     random: { placement: seedRandom(seed, 'placement'), play: seedRandom(seed, 'play') },
     out: [],
-    winners: null,
+    broke: {},
+    over: false,
   };
 }
 

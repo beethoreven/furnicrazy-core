@@ -14,5 +14,6 @@ export * from './scene/compile.ts';
 export * from './scene/format.ts';
 export * from './shapes.ts';
 export * from './sight.ts';
+export * from './standings.ts';
 export * from './step.ts';
 export * from './view.ts';

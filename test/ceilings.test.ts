@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { allHouses, classic, makeRules, type Numbers } from '../content/index.ts';
+import { allHouses, classic, type Numbers } from '../content/index.ts';
 import { createWorld, makeActor, makeBody, step, storeyOf, type Body, type Intent } from '../src/index.ts';
-import { kinds, scene, tallHouse } from './helpers.ts';
+import { endlessRules, kinds, scene, tallHouse } from './helpers.ts';
 
-const alone = (numbers: Numbers) => {
-  const rules = makeRules(classic, numbers);
-  for (const v of Object.values(rules.victories)) rules.victories[v.name] = { ...v, decide: () => null };
-  return rules;
-};
+const alone = (numbers: Numbers) => endlessRules(classic, numbers);
 /** A walk that turns every so often and jumps a lot, the same every time. */
 function roam(
   numbers: Numbers,

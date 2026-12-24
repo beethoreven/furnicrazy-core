@@ -4,8 +4,8 @@ import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 3;
-export const CORE_VERSION = '0.3.0';
+export const PROTOCOL = 4;
+export const CORE_VERSION = '0.4.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -37,6 +37,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('ready'), on: z.boolean() }),
   z.strictObject({ t: z.literal('setting'), id: kind, value: z.string().max(32) }),
   z.strictObject({ t: z.literal('start') }),
+  /** The host does not want to wait for a turn any longer. */
+  z.strictObject({ t: z.literal('stay') }),
   z.strictObject({ t: z.literal('lobby') }),
   /** Leaves for good, not to be mistaken for a lost connection. */
   z.strictObject({ t: z.literal('leave') }),
@@ -86,6 +88,8 @@ export interface Snapshot {
   spare: number;
   /** The receiver's own furniture in full, or null once it is broken. */
   me: Body | null;
+  /** How many opponents the receiver has broken so far. */
+  broke: number;
   /** New in sight or changed since the last snapshot; complete records. */
   on: WireBody[];
   /** No longer in sight. */
@@ -95,8 +99,19 @@ export interface Snapshot {
   /** `opening`: which way a pull goes on. */
   movers: [id: string, open: number, opening: boolean][];
 }
-/** `idle`: nobody had done anything for long, and others needed the room. */
-export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy' | 'idle';
+/** How somebody did in a match, best first. The same number of points is the same place. */
+export interface Place {
+  player: number;
+  name: string;
+  kind: string;
+  place: number;
+  points: number;
+  /** Opponents broken. */
+  broke: number;
+  survived: boolean;
+}
+/** `full`: the room. `busy`: the whole server. */
+export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
 export type ServerMessage =
   | { t: 'welcome'; room: string; seat: string; you: number }
   | {
@@ -108,12 +123,16 @@ export type ServerMessage =
       ownHouse: string | null;
       /** Name of the tuned numbers that the host brought. */
       ownNumbers: string | null;
+      /** The host wants to start, but as many matches as possible are being played: it begins by itself as soon as one is over. */
+      waiting: boolean;
     }
+  /** Once a second while a room waits. `ahead`: rooms that come first. `seconds`: how long it takes at most, or null if nobody knows. */
+  | { t: 'queue'; ahead: number; seconds: number | null }
   /** Everything a client needs to run the same rules. */
   | { t: 'start'; scene: SceneFile; mode: string; seconds: number | null; numbers: Numbers; hz: number; ticksPerSnapshot: number }
   | Snapshot
-  /** Somebody's furniture broke. */
-  | { t: 'out'; player: number; left: number }
-  | { t: 'over'; places: { player: number; name: string; kind: string; place: number }[] }
+  /** Somebody's furniture broke. `yours`: it counts for the receiver, which is told to nobody else. */
+  | { t: 'out'; player: number; left: number; yours: boolean }
+  | { t: 'over'; places: Place[] }
   | { t: 'chat'; from: string; text: string; dead: boolean }
   | { t: 'bye'; why: Farewell };

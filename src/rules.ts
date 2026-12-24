@@ -14,11 +14,11 @@ export interface Effect<P = any> {
   params: z.ZodType<P>;
   run(context: EffectContext, params: P): void;
 }
-export interface Victory<P = any> {
+/** When a match is over before its time is up. */
+export interface Ending<P = any> {
   name: string;
   params: z.ZodType<P>;
-  /** Body ids of the winners, or null while the match goes on. */
-  decide(world: World, params: P): number[] | null;
+  isOver(world: World, params: P): boolean;
 }
 /** How one of the people lives, one tick at a time. */
 export interface BrainContext {
@@ -41,13 +41,13 @@ export interface Reaction<P = any> {
 export const effect = <P>(e: Effect<P>) => e;
 export const brain = <P>(b: Brain<P>) => b;
 export const reaction = <P>(r: Reaction<P>) => r;
-export const victory = <P>(v: Victory<P>) => v;
+export const ending = <P>(e: Ending<P>) => e;
 
 export interface Rules {
   actions: Record<string, ActionDef>;
   kinds: Record<string, Kind>;
   effects: Record<string, Effect>;
-  victories: Record<string, Victory>;
+  endings: Record<string, Ending>;
   brains: Record<string, Brain>;
   reactions: Record<string, Reaction>;
   mode: Mode;
@@ -78,7 +78,7 @@ export function defineRules(content: {
   actions: ActionDef[];
   kinds: Kind[];
   effects: Effect[];
-  victories: Victory[];
+  endings: Ending[];
   brains: Brain[];
   reactions: Reaction[];
   mode: Mode;
@@ -91,7 +91,7 @@ export function defineRules(content: {
     actions: table(actions, (a) => a.id, 'action', issues),
     kinds: table(kinds, (k) => k.id, 'kind', issues),
     effects: table(content.effects, (e) => e.name, 'effect', issues),
-    victories: table(content.victories, (v) => v.name, 'victory', issues),
+    endings: table(content.endings, (e) => e.name, 'ending', issues),
     brains: table(content.brains, (b) => b.name, 'brain', issues),
     reactions: table(content.reactions, (r) => r.name, 'reaction', issues),
     mode,
@@ -117,7 +117,14 @@ export function defineRules(content: {
   }
   for (const { kind } of mode.people) if (!Object.hasOwn(rules.kinds, kind)) issues.push(`${mode.id}.people: unknown kind "${kind}"`);
   mode.triggers.forEach((t, i) => t.do.forEach((ref, k) => check(ref, rules.reactions, `${mode.id}.triggers[${i}].do[${k}]`, 'reaction')));
-  check(mode.victory, rules.victories, `${mode.id}.victory`, 'victory');
+  check(mode.ending, rules.endings, `${mode.id}.ending`, 'ending');
   if (issues.length > 0) throw new ContentError(issues);
   return rules;
 }
+
+/** The same rules for a match that never ends by itself: to try something out, or for a client, which is told when it is over. */
+export const withoutEnd = (rules: Rules): Rules => ({
+  ...rules,
+  endings: Object.fromEntries(Object.entries(rules.endings).map(([id, e]) => [id, { ...e, isOver: () => false }])),
+  mode: { ...rules.mode, seconds: null },
+});

@@ -76,10 +76,10 @@ describe('whole matches', () => {
 
   it('end when one player is left', () => {
     const { world, seats } = createMatch(house, rules, ['pouf', 'fridge'], kinds, 1);
-    expect(world.winners).toBeNull();
+    expect(world.over).toBe(false);
     world.damage.push({ to: seats[0]!, by: seats[1]!, amount: 1000, cause: 'beaten' });
     step(world, rules, new Map());
-    expect(world.winners).toEqual([seats[1]]);
+    expect(world.over).toBe(true);
     expect(world.out).toEqual([[seats[0]]]);
   });
 });

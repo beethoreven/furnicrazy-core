@@ -59,7 +59,7 @@ describe('the adult', () => {
     go(w, 2);
     expect(adults(w)).toHaveLength(1);
     const later = go(w, 4);
-    expect(later).toContainEqual({ type: 'eliminated', body: culprit.id, by: expect.any(Number), cause: 'adult' });
+    expect(later).toContainEqual({ type: 'eliminated', body: culprit.id, by: [], cause: 'adult' });
     expect(w.debris).toHaveLength(1);
     go(w, 6);
     expect(adults(w)).toHaveLength(0);

@@ -2,6 +2,7 @@ import { allFurniture, classic, demoHouse, makeRules, objectRules, type Numbers 
 import {
   compileScene,
   createWorld,
+  withoutEnd,
   makeActor,
   makeBody,
   rotate,
@@ -21,11 +22,7 @@ import { twoStoreys } from './scenes/two_storeys.ts';
 /** Tests count on the numbers in the files, whatever has been published since. */
 export const rules = makeRules(classic, {});
 /** The rules of another mode, without its end. */
-export const endlessRules = (mode: Mode, numbers: Numbers = {}) => {
-  const r = makeRules(mode, numbers);
-  for (const v of Object.values(r.victories)) r.victories[v.name] = { ...v, decide: () => null };
-  return r;
-};
+export const endlessRules = (mode: Mode, numbers: Numbers = {}) => withoutEnd(makeRules(mode, numbers));
 export const scene = (file: SceneFile) => compileScene(sceneSchema.parse(file), objectRules);
 export const house = scene(demoHouse);
 /** Rooms in a row behind sliding doors. */
@@ -90,7 +87,7 @@ export function put(
 export const decoy = (world: World, kind: string, x: number, y: number, o: Parameters<typeof put>[4] = {}) => put(world, kind, x, y, { ...o, player: false });
 export const still: Intent = { mx: 0, my: 0 };
 
-/** Runs the match without its victory rule, so that a test may use a single player. */
+/** Runs the match without its end, so that a test may use a single player and take its time. */
 const endless = endlessRules(classic);
 export function run(world: World, seconds: number, intents: (t: number, tick: number) => [Body, Intent][] = () => [], by: Rules = endless) {
   const events: World['events'] = [];

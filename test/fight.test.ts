@@ -78,7 +78,7 @@ describe('attacks', () => {
     const a = put(w, 'fridge', 6, 5);
     const b = put(w, 'pouf', 6.8, 5);
     const events = run(w, 1.5, press(a, 'attack'));
-    expect(events.some((e) => e.type === 'eliminated' && e.body === b.id && e.by === a.id)).toBe(true);
+    expect(events.some((e) => e.type === 'eliminated' && e.body === b.id && e.by.includes(a.id))).toBe(true);
     expect(w.bodies).not.toContain(b);
     expect(w.debris.map((d) => d.kind)).toEqual(['pouf']);
     expect(w.out).toEqual([[b.id]]);
