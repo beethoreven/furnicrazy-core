@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { forceAction, toTicks } from './actions.ts';
+import { forceAction, isSafe, toTicks } from './actions.ts';
 import { moveUnderOwnPower } from './ground.ts';
 import { length, rotate } from './math.ts';
 import type { Body, Npc, World } from './model.ts';
@@ -60,7 +60,14 @@ export function noticeTouches(world: World, rules: Rules) {
     if (triggers.length === 0) continue;
     const around = { ...person, r: person.r + TOUCH };
     for (const body of world.bodies) {
-      if (!body.actor || Math.abs(body.z - person.z) > 0.3 || gap(body, person) > outerRadius(around) + outerRadius(body) || !contact(around, body)) continue;
+      if (
+        !body.actor ||
+        isSafe(world, body) ||
+        Math.abs(body.z - person.z) > 0.3 ||
+        gap(body, person) > outerRadius(around) + outerRadius(body) ||
+        !contact(around, body)
+      )
+        continue;
       const pair = `${body.id}:${person.id}`;
       now.push(pair);
       if (world.touching.includes(pair)) continue;
@@ -308,7 +315,7 @@ function nearestInView(world: World, body: Body, { sight, view, eye }: HunterPar
     const far = gap(b, body);
     return far <= sight + Math.max(b.hx, b.hy) && (b.x - body.x) * body.ux + (b.y - body.y) * body.uy >= far * view;
   };
-  const alive = world.bodies.filter((b) => b.actor && !b.actor.hidden && inFront(b)).toSorted((a, b) => gap(a, body) - gap(b, body));
+  const alive = world.bodies.filter((b) => b.actor && !b.actor.hidden && !isSafe(world, b) && inFront(b)).toSorted((a, b) => gap(a, body) - gap(b, body));
   return alive.find((b) => sees(world, body, b, sight, eye)) ?? null;
 }
 

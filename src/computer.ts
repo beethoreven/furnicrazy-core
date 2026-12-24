@@ -100,6 +100,8 @@ export class Computer {
   private fear = Infinity;
   /** Those it sees who are not to be touched. */
   private delicate: SeenBody[] = [];
+  /** Which life it is in, told by when it was last repaired. */
+  private life: number | null = null;
   private pulls: { door: string; since: number; open: number } | null = null;
 
   constructor(seed: number, temper = USUAL) {
@@ -122,12 +124,23 @@ export class Computer {
   /** The keys for this tick. */
   next(world: World, rules: Rules, body: Body): Intent {
     if (!body.actor || body.fall) return STILL;
+    if (body.actor.safeUntil !== this.life) this.beginAnew(world, body, this.life !== null);
     this.plan ??= { do: 'wait', until: world.tick + toTicks(world, this.between(FIRST_WAIT)) };
     if (world.tick >= this.looksAt) {
       this.looksAt = world.tick + toTicks(world, LOOK);
       this.look(world, rules, body);
     }
     return this.around(body, this.carryOut(world, rules, body));
+  }
+
+  /** Back from being repaired it stands somewhere else, in full view, and had better go. */
+  private beginAnew(world: World, body: Body, isBack: boolean) {
+    this.life = body.actor!.safeUntil;
+    if (!isBack) return;
+    [this.aside, this.pulls, this.fear] = [null, null, Infinity];
+    this.noticed.clear();
+    this.plan = { do: 'go', path: [] };
+    this.goSomewhere(world, body);
   }
 
   /** Sees who is there and makes up its mind. */
@@ -173,7 +186,7 @@ export class Computer {
     const patience = toTicks(world, this.reaction);
     const foes = seen.filter((b) => {
       const known = this.noticed.get(b.key);
-      return known?.wants && world.tick - known.tick >= patience && isLevel(body, b) && gapTo(body, b) < WORTH_IT;
+      return known?.wants && !b.safe && world.tick - known.tick >= patience && isLevel(body, b) && gapTo(body, b) < WORTH_IT;
     });
     return foes.toSorted((a, b) => gapTo(body, a) - gapTo(body, b))[0] ?? null;
   }

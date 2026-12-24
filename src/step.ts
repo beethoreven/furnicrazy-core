@@ -1,11 +1,12 @@
-import { advanceAction, currentPhase, forceAction, interrupt, letGo, reveal, startAction, toTicks } from './actions.ts';
+import { advanceAction, currentPhase, forceAction, interrupt, isSafe, letGo, reveal, startAction, toTicks } from './actions.ts';
 import { continueFall, moveUnderOwnPower } from './ground.ts';
 import { clamp, length } from './math.ts';
-import type { Body, Intent, World } from './model.ts';
+import type { Body, Damage, Intent, World } from './model.ts';
 import { canSlide, chooseWay, reachableMover } from './movers.ts';
 import { isUnder, pushBodies } from './push.ts';
 import { makeBody } from './match.ts';
 import { admitPeople, movePeople, noticeTouches } from './people.ts';
+import { bringBack, LEFT, sendToRepair } from './repair.ts';
 import type { Rules } from './rules.ts';
 import { contact } from './shapes.ts';
 import { moveThrown } from './thrown.ts';
@@ -39,6 +40,7 @@ export function step(world: World, rules: Rules, intents: ReadonlyMap<number, In
   admitPeople(world, rules, (kind, id, x, y, z) => makeBody(rules.kinds[kind]!, id, x, y, z, '', [1, 0], null));
   moveThrown(world);
   settleDamage(world, rules);
+  if (world.repairs.length > 0) bringBack(world, rules);
   const { use, with: params } = rules.mode.ending;
   world.over = timeIsUp(world, rules) || rules.endings[use]!.isOver(world, params);
 }
@@ -94,7 +96,9 @@ function wish(world: World, rules: Rules, body: Body, intent: Intent | undefined
 
 /** Players' furniture that `body` has come down on. */
 const under = (world: World, body: Body) =>
-  world.bodies.filter((b) => b !== body && b.actor && !b.fall && b.z < body.z + body.height && body.z < b.z + b.height && contact(body, b));
+  world.bodies.filter(
+    (b) => b !== body && b.actor && !isSafe(world, b) && !b.fall && b.z < body.z + body.height && body.z < b.z + b.height && contact(body, b),
+  );
 
 /** Returns whether the body walked by itself. */
 function move(world: World, rules: Rules, body: Body, intent: Intent | undefined): boolean {
@@ -123,11 +127,28 @@ function move(world: World, rules: Rules, body: Body, intent: Intent | undefined
 }
 
 /**
+ * Where two strike each other in the same tick, whoever started first has won and is not hurt, if that breaks the other
+ * one. Two that charge at each other nearly always meet in one tick, however far apart they started.
+ */
+function withoutLate(world: World): Damage[] {
+  const isBroken = (id: number) => {
+    const hp = world.bodies.find((b) => b.id === id)?.actor?.hp;
+    return hp !== undefined && world.damage.reduce((sum, d) => sum + (d.to === id ? d.amount : 0), 0) >= hp;
+  };
+  const cameFirst = (d: Damage) =>
+    world.damage.some((o) => o.to === d.by && o.by === d.to && o.began !== undefined && d.began !== undefined && o.began < d.began);
+  return world.damage.filter((d) => !(cameFirst(d) && isBroken(d.by)));
+}
+
+/**
  * All damage of a tick lands together, so the order of bodies never decides who wins a trade. It counts for everybody who
  * struck in the tick in which something breaks.
  */
 function settleDamage(world: World, rules: Rules) {
+  world.damage = world.damage.filter((d) => d.cause === LEFT || !world.bodies.some((b) => b.id === d.to && isSafe(world, b)));
+  if (world.damage.length > 1) world.damage = withoutLate(world);
   const gone: number[] = [];
+  const left = new Set(world.damage.filter((d) => d.cause === LEFT).map((d) => d.to));
   // Something thrown may still hit when whoever threw it is broken already.
   const isPlayer = (id: number) => world.bodies.some((b) => b.id === id && b.actor) || world.debris.some((d) => d.id === id);
   for (const { to, by, amount, cause } of world.damage) {
@@ -149,8 +170,10 @@ function settleDamage(world: World, rules: Rules) {
   if (gone.length === 0) return;
   world.out.push(gone.sort((a, b) => a - b));
   for (const body of world.bodies) {
-    if (gone.includes(body.id))
-      world.debris.push({ id: body.id, kind: body.kind, x: body.x, y: body.y, z: body.fall?.toZ ?? body.z, ux: body.ux, uy: body.uy });
+    if (!gone.includes(body.id)) continue;
+    world.debris = world.debris.filter((d) => d.id !== body.id);
+    world.debris.push({ id: body.id, kind: body.kind, x: body.x, y: body.y, z: body.fall?.toZ ?? body.z, ux: body.ux, uy: body.uy });
+    if (!left.has(body.id)) sendToRepair(world, rules, body);
   }
   world.bodies = world.bodies.filter((b) => !gone.includes(b.id));
 }

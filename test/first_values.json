@@ -14,7 +14,9 @@
     "dizzySeconds": 2,
     "hp": 1,
     "mass": 40,
-    "framed": 6
+    "framed": 6,
+    "repair.after": 3,
+    "repair.safe": 3
   },
   "vacuum": {
     "speed": 2.6,

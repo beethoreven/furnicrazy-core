@@ -53,6 +53,7 @@ export const makeActor = (kind: Kind): Actor => ({
   hidden: true,
   hiddenTick: LONG_AGO,
   revealedTick: LONG_AGO,
+  safeUntil: LONG_AGO,
   action: null,
   using: false,
   cooldowns: {},
@@ -69,6 +70,9 @@ export function createWorld(scene: Scene, seed: number): World {
     bodies: [],
     thrown: [],
     debris: [],
+    repairs: [],
+    zones: scene.zones,
+    clear: scene.clear,
     damage: [],
     events: [],
     summons: [],
@@ -169,7 +173,15 @@ function shuffle<T>(list: T[], random: RandomState) {
   }
 }
 
-function findPlace(world: World, scene: Scene, kind: Kind, id: number, used: Map<string, number>, random: RandomState, space: number): Body | null {
+export function findPlace(
+  world: World,
+  scene: Pick<Scene, 'zones' | 'clear'>,
+  kind: Kind,
+  id: number,
+  used: Map<string, number>,
+  random: RandomState,
+  space: number,
+): Body | null {
   const sizeOf = ({ area: [x0, y0, x1, y1] }: Zone) => (x1 - x0) * (y1 - y0);
   const whole = scene.zones.reduce((sum, z) => sum + sizeOf(z), 0);
   for (let attempt = 0; attempt < 1000; attempt++) {
@@ -187,7 +199,7 @@ function findPlace(world: World, scene: Scene, kind: Kind, id: number, used: Map
   return null;
 }
 
-function fits(world: World, scene: Scene, body: Body, zone: Zone, space: number) {
+function fits(world: World, scene: Pick<Scene, 'clear'>, body: Body, zone: Zone, space: number) {
   const ex = body.hx * Math.abs(body.ux) + body.hy * Math.abs(body.uy);
   const ey = body.hx * Math.abs(body.uy) + body.hy * Math.abs(body.ux);
   const [x0, y0, x1, y1] = zone.area;

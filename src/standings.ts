@@ -18,7 +18,11 @@ export interface Standing {
 export function standings(world: World, { mode }: Rules): Standing[] {
   const whole = world.bodies.filter((b) => b.actor).map((b) => ({ body: b.id, kind: b.kind, survived: true }));
   // Whoever lasted longer is listed first among equals.
-  const broken = world.debris.toReversed().map((d) => ({ body: d.id, kind: d.kind, survived: false }));
+  const isWhole = new Set(whole.map((w) => w.body));
+  const broken = world.debris
+    .filter((d) => !isWhole.has(d.id))
+    .toReversed()
+    .map((d) => ({ body: d.id, kind: d.kind, survived: false }));
   const everybody = [...whole, ...broken].map((one) => {
     const broke = world.broke[one.body] ?? 0;
     return { ...one, broke, points: broke * mode.points.broke + (one.survived ? mode.points.survived : 0) };

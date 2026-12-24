@@ -1,4 +1,4 @@
-import { toTicks } from './actions.ts';
+import { isSafe, toTicks } from './actions.ts';
 import { FACING_STEPS, facingToStep, toCentimetre } from './math.ts';
 import type { Body, Debris, Thrown, World } from './model.ts';
 import { panelOf, shutPanel } from './movers.ts';
@@ -21,6 +21,8 @@ export interface SeenBody {
   facing: number;
   /** Seconds since it was last struck by an attack; absent after a moment. */
   struck?: number;
+  /** Present only while nothing can hurt it, just after it has been repaired. */
+  safe?: true;
   /** Present only while revealed, and always for people, whose action is what they are busy with and for how many seconds. */
   alive?: { since: number; moving: boolean; action?: { id: string; phase: number; progress: number } };
 }
@@ -61,6 +63,7 @@ export function describe(world: World, rules: Rules, body: Body): SeenBody {
     return seen;
   }
   const actor = body.actor;
+  if (isSafe(world, body)) seen.safe = true;
   if (!actor || actor.hidden) return seen;
   seen.alive = { since: (world.tick - actor.revealedTick) / world.hz, moving: body.travelX !== 0 || body.travelY !== 0 };
   if (actor.action) {

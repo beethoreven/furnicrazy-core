@@ -14,14 +14,19 @@ export function reveal(world: World, body: Body) {
   body.actor.revealedTick = world.tick;
 }
 
+/** Just back from being repaired. */
+export const isSafe = (world: World, body: Body) => body.actor !== null && world.tick < body.actor.safeUntil;
+
 export function startAction(world: World, rules: Rules, body: Body, id: string, target: string | null = null) {
   const actor = body.actor;
   const def = rules.actions[id];
   if (!actor || !def || actor.action || body.fall || (actor.cooldowns[id] ?? 0) > 0) return false;
   // While hidden, an action either reveals or does not start: nothing may change that others could notice.
   if (actor.hidden && !def.reveals) return false;
+  const { attack, skill, hide } = rules.kinds[body.kind]!.slots;
+  if (isSafe(world, body) && [attack, skill, hide].includes(id)) return false;
   if (def.reveals) reveal(world, body);
-  actor.action = { id, phase: 0, ticks: 0, dx: body.ux, dy: body.uy, target, hits: {} };
+  actor.action = { id, phase: 0, ticks: 0, began: world.tick, dx: body.ux, dy: body.uy, target, hits: {} };
   return true;
 }
 

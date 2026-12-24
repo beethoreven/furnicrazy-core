@@ -12,6 +12,8 @@
     "hideSeconds",
     "doorSeconds",
     "framed",
+    "repair.after",
+    "repair.safe",
     "jump.height",
     "jump.seconds",
     "jump.climb"

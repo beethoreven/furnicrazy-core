@@ -80,7 +80,7 @@ describe('dials', () => {
   it('list the same abilities in the same order for all furniture, and every one follows the shared number at first', () => {
     const abilities = (owner: string) => dialsOf(owner).filter((d) => d.group === COMMON);
     const listed = (owner: string) => abilities(owner).map((d) => ({ ...d, follows: true }));
-    const shared = listed(SHARED).filter((d) => d.key !== 'framed');
+    const shared = listed(SHARED).filter((d) => d.key !== 'framed' && !d.key.startsWith('repair.'));
     expect(shared.map((d) => d.name)).toEqual(expect.arrayContaining(['走路速度', '轉身速度', '跳躍高度', '跳得上多高', '躲回去要多久', '視野範圍']));
     for (const { id } of allFurniture) {
       expect(listed(id), id).toEqual(shared);

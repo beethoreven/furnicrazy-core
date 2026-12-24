@@ -122,7 +122,17 @@ describe('attacks', () => {
     expect(w.bodies).toEqual([a, b, high, low]);
   });
 
-  it('two that finish each other in the same tick both go out, sharing a rank', () => {
+  it('is won by whoever started first where two charge into each other', () => {
+    for (const first of [0, 1]) {
+      const w = worldOf();
+      const both = [put(w, 'pouf', 5, 5), put(w, 'pouf', 7.2, 5, { turn: Math.PI })];
+      run(w, 1.5, (_t, i) => both.map((x, k) => [x, i === (k === first ? 0 : 2) ? { ...still, press: 'attack' } : still]));
+      expect(w.out).toEqual([[both[1 - first]!.id]]);
+      expect(w.broke).toEqual({ [both[first]!.id]: 1 });
+    }
+  });
+
+  it('two that start and finish each other in the same tick both go out, sharing a rank', () => {
     const w = worldOf();
     const a = put(w, 'fridge', 6, 5);
     const b = put(w, 'fridge', 7.2, 5, { turn: Math.PI });

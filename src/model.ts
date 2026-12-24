@@ -1,4 +1,5 @@
 import type { RandomState } from './random.ts';
+import type { Scene } from './scene/compile.ts';
 import type { Placed } from './shapes.ts';
 
 /** Refers to a registered behaviour by name. */
@@ -39,6 +40,8 @@ export interface RunningAction {
   id: string;
   phase: number;
   ticks: number;
+  /** Tick in which it was started. */
+  began: number;
   /** Its direction: the one it was started in, unless the phase aims. */
   dx: number;
   dy: number;
@@ -53,6 +56,8 @@ export interface Actor {
   /** When it last finished hiding, and when it last came alive. */
   hiddenTick: number;
   revealedTick: number;
+  /** Until this tick nothing can hurt it, and it can neither attack nor hide. */
+  safeUntil: number;
   action: RunningAction | null;
   /** Whether the key for things of the house was down in the last tick. */
   using: boolean;
@@ -163,6 +168,13 @@ export interface Debris {
   ux: number;
   uy: number;
 }
+/** Broken furniture that is going to come back. */
+export interface Repair {
+  /** As it was when it broke. */
+  body: Body;
+  /** Tick from which on it can come back. */
+  back: number;
+}
 export type WorldEvent =
   | { type: 'hit'; by: number; to: number; damage: number }
   | { type: 'interrupted'; body: number; action: string; reason: string }
@@ -177,6 +189,8 @@ export interface Damage {
   by: number;
   amount: number;
   cause: string;
+  /** Tick in which the attack was started, unless it goes on without whoever made it. */
+  began?: number;
 }
 /** Everything that changes during a match. Plain data: a JSON copy continues identically. */
 export interface World {
@@ -189,7 +203,12 @@ export interface World {
   movers: Mover[];
   bodies: Body[];
   thrown: Thrown[];
+  /** At most one for each player: what is left of the last time. */
   debris: Debris[];
+  repairs: Repair[];
+  /** Where furniture can be put, and what has to stay free. */
+  zones: Scene['zones'];
+  clear: Scene['clear'];
   damage: Damage[];
   events: WorldEvent[];
   summons: Summons[];
@@ -295,6 +314,8 @@ export interface Mode {
   /** What it is worth to break an opponent, and to be still whole at the end. */
   points: { broke: number; survived: number };
   hurtReveals: boolean;
+  /** Whatever breaks comes back `after` seconds and is `safe` for so many more; null if it is gone for good. */
+  repair: { after: number; safe: number } | null;
   /** What else ends the match. */
   ending: Ref;
   /** `count` in a small house, and in a large one as many as there are times `every` square metres of floor; of each of the kinds by turns. */

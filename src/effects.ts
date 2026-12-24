@@ -52,13 +52,15 @@ export interface Blow {
   damage: number;
   knock: number;
   cause: string;
+  /** Tick in which the attack was started; left out for what flies on by itself. */
+  began?: number;
 }
 /** What a hit does to `target`, coming from the direction (dx, dy). Decoys are shoved like anybody else but take no damage. */
-export function strike(world: World, target: Body, dx: number, dy: number, { by, damage, knock, cause }: Blow) {
+export function strike(world: World, target: Body, dx: number, dy: number, { by, damage, knock, cause, began }: Blow) {
   target.hitTick = world.tick;
   target.vx += (dx * knock) / target.mass;
   target.vy += (dy * knock) / target.mass;
-  if (target.actor && damage > 0) world.damage.push({ to: target.id, by, amount: damage, cause });
+  if (target.actor && damage > 0) world.damage.push({ to: target.id, by, amount: damage, cause, began });
 }
 
 /** Nothing solid stands between the two. */
@@ -92,7 +94,7 @@ export const attackHit = effect({
       target.vy -= (dy * p.pull) / target.mass / world.hz;
       if ((p.damage === 0 && p.knock === 0) || world.tick < (action.hits[target.id] ?? 0)) continue;
       action.hits[target.id] = p.again ? world.tick + toTicks(world, p.again) : Number.MAX_SAFE_INTEGER; // Infinity would not survive JSON
-      strike(world, target, dx, dy, { ...p, by: body.id });
+      strike(world, target, dx, dy, { ...p, by: body.id, began: action.began });
     }
   },
 });
@@ -199,7 +201,7 @@ export const targetSlide = effect({
 export const lastStanding = ending({
   name: 'last.standing',
   params: z.strictObject({}),
-  isOver: (world) => world.bodies.filter((b) => b.actor).length <= 1,
+  isOver: (world) => world.bodies.filter((b) => b.actor).length + world.repairs.length <= 1,
 });
 
 export const builtInEffects = [attackHit, attackThrow, selfHide, selfSettle, selfStepUp, targetSlide];

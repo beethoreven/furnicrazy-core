@@ -23,7 +23,7 @@ describe('protocol', () => {
   });
 
   it('keeps room settings within their range', () => {
-    expect(usualSettings()).toEqual({ babies: 'off', pets: 'off', house: ANY, decoys: 'usual', seconds: '120', numbers: 'published' });
+    expect(usualSettings()).toEqual({ babies: 'off', pets: 'off', repairs: 'off', house: ANY, decoys: 'usual', seconds: '120', numbers: 'published' });
     expect(allowedValue('babies', 'on')).toBe('on');
     for (const [id, value] of [
       ['babies', 'nope'],

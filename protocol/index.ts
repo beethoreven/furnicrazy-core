@@ -4,8 +4,8 @@ import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 5;
-export const CORE_VERSION = '0.5.2';
+export const PROTOCOL = 6;
+export const CORE_VERSION = '0.5.3';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -76,6 +76,7 @@ export interface WireBody {
   z: number;
   facing: number;
   struck?: number;
+  safe?: true;
   alive?: { since: number; moving: boolean; action?: { id: string; phase: number; progress: number } };
 }
 export interface WireDebris {
@@ -92,8 +93,10 @@ export interface Snapshot {
   ack: number;
   /** How many inputs always wait on the server: 0 or 1 is right, more is needless delay, -1 is too few. */
   spare: number;
-  /** The receiver's own furniture in full, or null once it is broken. */
+  /** The receiver's own furniture in full, or null once it is broken for good. */
   me: Body | null;
+  /** Seconds until it is repaired. Until then `me` is what it was when it broke, and what is in sight is what is seen from there. */
+  back: number | null;
   /** How many opponents the receiver has broken so far. */
   broke: number;
   /** New in sight or changed since the last snapshot; complete records. */

@@ -10,6 +10,7 @@ export const classic: Mode = {
   seconds: 120,
   points: { broke: 1, survived: 2 },
   hurtReveals: true,
+  repair: null,
   ending: { use: 'last.standing' },
   people: [],
   triggers: [],
@@ -23,6 +24,7 @@ export interface Extra {
   about: string;
   people: Mode['people'];
   triggers: Mode['triggers'];
+  repair?: Mode['repair'];
 }
 const babies: Extra = {
   id: 'babies',
@@ -48,7 +50,15 @@ const pets: Extra = {
   people: [{ kinds: DOGS, count: 2, every: 260 }],
   triggers: DOGS.map((npc) => ({ on: 'touch' as const, npc, do: [{ use: 'startle' }] })),
 };
-export const extras: Extra[] = [babies, pets];
+const repairs: Extra = {
+  id: 'repairs',
+  name: '家具維修',
+  about: '被打壞不會出局，修好就在屋裡隨便一個地方復活。剛回來的那幾秒會閃爍，誰都打不壞你，你可以走動和拉門，但還不能攻擊，也不能躲。打到時間到為止。',
+  people: [],
+  triggers: [],
+  repair: { after: 3, safe: 3 },
+};
+export const extras: Extra[] = [babies, pets, repairs];
 
 export const BASIC = { name: '大亂鬥', about: '打壞越多對手，分數越高。' };
 /** The basic rules with some extras on top, whatever their order. */
@@ -59,6 +69,7 @@ export function modeWith(ids: readonly string[]): Mode {
     id: [classic.id, ...chosen.map((e) => e.id)].join('+'),
     people: structuredClone(chosen.flatMap((e) => e.people)),
     triggers: structuredClone(chosen.flatMap((e) => e.triggers)),
+    repair: structuredClone(chosen.find((e) => e.repair)?.repair ?? null),
   };
 }
 /** The same by the name of the mode, which lists the extras. */

@@ -7,6 +7,7 @@ export * from './math.ts';
 export * from './model.ts';
 export * from './movers.ts';
 export * from './paths.ts';
+export { LEFT, takeOut } from './repair.ts';
 export { fitsBeneath, isBeneath, isUnder } from './push.ts';
 export * from './people.ts';
 export * from './random.ts';
