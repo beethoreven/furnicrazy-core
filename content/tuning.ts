@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TOP_SPEED } from '../src/ground.ts';
 import { TICKS_PER_SECOND } from '../src/match.ts';
 import type { Mode, Phase, Ref } from '../src/model.ts';
-import { BASE, COMMON } from './base.ts';
+import { BASE } from './base.ts';
 import { allFurniture, allNpcs } from './characters.ts';
 import { modeById } from './modes.ts';
 import published from './tuning.json' with { type: 'json' };
@@ -61,15 +61,17 @@ const tidy = (v: number, digits = 6) => Number(v.toFixed(digits));
 
 type Body = typeof BASE;
 const BODY: Record<keyof Body, Omit<Dial, 'key'>> = {
-  hp: { group: '身體', name: '血量', unit: '', least: 20, most: 400, step: 5 },
+  hp: { group: '身體', name: '血量', unit: '', about: '1 是打中一下就壞', least: 1, most: 400, step: 1 },
   speed: { group: '身體', name: '走路速度', unit: '公尺／秒', least: 0.5, most: 6, step: 0.1 },
-  turn: { group: '身體', name: '轉身速度', unit: '度／秒', rare: true, least: 120, most: 1080, step: 20 },
+  turn: { group: '身體', name: '轉身速度', unit: '度／秒', about: '換方向走的時候，正面多快轉過去', least: 120, most: 2160, step: 20 },
   mass: { group: '身體', name: '重量', unit: '公斤', about: '越重越難推，被打飛也滑得越近', least: 15, most: 150, step: 5 },
   stepUp: { group: '身體', name: '一步跨得上多高', unit: '公尺', about: '樓梯一階最高 0.25，再低就上不了樓', rare: true, least: 0.25, most: 0.6, step: 0.05 },
   sight: { group: '視野', name: '視野範圍', unit: '公尺', about: '看得到多遠。超過「畫面範圍」的部分，畫面的上下會看不到', least: 2, most: 9, step: 0.25 },
   eye: { group: '視野', name: '眼睛高度', unit: '公尺', about: '越高，越能越過矮的東西看到後面', rare: true, least: 0.3, most: 2.2, step: 0.05 },
   safeFall: { group: '摔下來', name: '超過多高會暈', unit: '公尺', about: '流理台高 0.9，二樓高 2.6', least: 0.3, most: 4, step: 0.1 },
   dizzySeconds: { group: '摔下來', name: '暈多久', unit: '秒', least: 0.5, most: 8, step: 0.25 },
+  hideSeconds: { group: '躲藏和拉門', name: '躲回去要多久', unit: '秒', least: 0.5, most: 10, step: 0.1 },
+  doorSeconds: { group: '躲藏和拉門', name: '拉門要多久', unit: '秒', about: '一直按住，從關著到全開', least: 0.3, most: 10, step: 0.1 },
 };
 const PHASES: Record<string, string> = { windup: '預備', active: '出招', recovery: '收招' };
 /** What the hits of an action are called where there is more than one. */
@@ -189,18 +191,15 @@ function furnitureDials(f: Furniture, shared: Body): Fitted[] {
 
 interface Everything {
   shared: Body;
-  common: typeof COMMON;
   furniture: Furniture[];
   people: Person[];
   mode: Mode;
 }
 const summonOf = (mode: Mode) => mode.triggers.flatMap((t) => t.do).find((ref) => ref.use === 'summon')?.with as Record<string, any> | undefined;
 
-function sharedDials({ shared, common, mode }: Everything): Fitted[] {
+function sharedDials({ shared, mode }: Everything): Fitted[] {
   return [
     ...(Object.keys(BODY) as (keyof Body)[]).map((key) => ({ ...BODY[key], key, read: () => told(key, shared[key]), write: (v: number) => (shared[key] = kept(key, v)) })),
-    { key: 'hideSeconds', group: '全部傢俱一樣', name: '躲回去要多久', unit: '秒', least: 0.5, most: 10, step: 0.25, read: () => common.hideSeconds, write: (v) => (common.hideSeconds = v) },
-    { key: 'doorSeconds', group: '全部傢俱一樣', name: '拉門要多久', unit: '秒', least: 0.3, most: 6, step: 0.1, read: () => common.doorSeconds, write: (v) => (common.doorSeconds = v) },
     { key: 'framed', group: '全部傢俱一樣', name: '畫面範圍', unit: '公尺', about: '自己的傢俱往上下看得到多遠', least: 4, most: 9, step: 0.25, read: () => mode.framed, write: (v) => (mode.framed = v) },
   ]; // prettier-ignore
 }
@@ -228,7 +227,7 @@ function turn(dials: Fitted[], values: Record<string, number> = {}) {
 export function tuned(numbers: Numbers, mode: Mode): Everything {
   // What cannot be turned, such as the models, is not copied.
   const all: Everything = {
-    ...structuredClone({ shared: BASE, common: COMMON, mode }),
+    ...structuredClone({ shared: BASE, mode }),
     furniture: allFurniture.map((f) => ({ ...f, ...structuredClone({ tune: f.tune, jump: f.jump, attack: f.attack, skill: f.skill }) })),
     people: allNpcs.map((p) => ({ ...p, person: structuredClone(p.person) })),
   };

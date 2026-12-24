@@ -96,10 +96,10 @@ export const selfStepUp = effect({
 
 export const targetSlide = effect({
   name: 'target.slide',
-  params: z.strictObject({ seconds: z.number().positive() }),
-  run({ world, action }, { seconds }) {
+  params: z.strictObject({}),
+  run({ world, rules, body, action }) {
     const mover = world.movers.find((m) => m.id === action.target);
-    if (mover) slide(world, mover, (mover.opening ? 1 : -1) / toTicks(world, seconds));
+    if (mover) slide(world, mover, (mover.opening ? 1 : -1) / toTicks(world, rules.kinds[body.kind]!.doorSeconds));
   },
 });
 

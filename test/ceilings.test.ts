@@ -105,8 +105,8 @@ it('a door is fully open and fully shut whatever time it takes', () => {
     const me = makeBody(kind, 1, door.homeX + (sideways ? 0 : 0.7), door.homeY + (sideways ? 0.7 : 0), 0, 'floor', [1, 0], makeActor(kind));
     world.bodies = [me];
     const pull = () => {
-      step(world, rules, new Map([[1, { mx: 0, my: 0, press: 'use' }]]));
-      for (let i = 0; i < (doorSeconds + 0.6) * world.hz; i++) step(world, rules, new Map([[1, { mx: 0, my: 0 }]]));
+      for (let i = 0; i < (doorSeconds + 0.6) * world.hz; i++) step(world, rules, new Map([[1, { mx: 0, my: 0, use: true }]]));
+      step(world, rules, new Map());
       return door.open;
     };
     expect([pull(), pull(), pull()], `${doorSeconds} s`).toEqual([1, 0, 1]);

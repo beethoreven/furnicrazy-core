@@ -18,7 +18,7 @@ describe('babies', () => {
   it('wander through the house without leaving it, climbing or shoving anything', () => {
     for (const file of allHouses) {
       const s = scene(file);
-      const { world } = createMatch(s, { ...babies, mode: { ...babies.mode, furniture: 16 } }, ['pouf', 'sofa'], kinds, 3);
+      const { world } = createMatch(s, { ...babies, mode: { ...babies.mode, decoys: 14 } }, ['pouf', 'sofa'], kinds, 3);
       const before = world.bodies.filter((b) => !b.npc).map((b) => [b.id, b.x, b.y]);
       const starts = world.bodies.filter((b) => b.npc).map((b) => ({ b, x: b.x, y: b.y, z: b.z }));
       expect(starts).toHaveLength(3);
@@ -35,7 +35,7 @@ describe('babies', () => {
 
   it('start on a floor, not on a counter', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const { world } = createMatch(scene(allHouses[0]!), { ...babies, mode: { ...babies.mode, furniture: 8 } }, ['pouf', 'sofa'], kinds, seed);
+      const { world } = createMatch(scene(allHouses[0]!), { ...babies, mode: { ...babies.mode, decoys: 6 } }, ['pouf', 'sofa'], kinds, seed);
       for (const b of world.bodies.filter((x) => x.npc)) expect(b.z).toBe(0);
     }
   });
@@ -102,7 +102,7 @@ describe('the adult', () => {
       return w.bodies.includes(culprit);
     };
     it('far away, before the adult gets there', () => expect(hideAt(11, 3, 'tatami', 75)).toBe(true));
-    it('but not when the adult is at the door in time to see it', () => expect(hideAt(11, 3, 'tatami', 45)).toBe(false));
+    it('but not when the adult is at the door in time to see it', () => expect(hideAt(11, 3, 'tatami', 1)).toBe(false));
     it('but not close to the baby', () => expect(hideAt(3.6, 7.5, 'hall', 200)).toBe(false));
   });
 

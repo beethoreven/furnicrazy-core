@@ -24,6 +24,17 @@ export function reachableMover(world: World, body: Body): Mover | null {
   return best;
 }
 
+/** How plainly a direction key has to point along the way of the panel. */
+const ALONG = 0.7;
+/** A pull goes on where the last one stopped, and turns round at the ends. The direction keys say it outright. */
+export function chooseWay(mover: Mover, mx: number, my: number, isNew: boolean) {
+  const along = (mx * mover.travelX + my * mover.travelY) / Math.hypot(mover.travelX, mover.travelY);
+  if (Math.abs(along) >= ALONG) mover.opening = along > 0;
+  else if (isNew && mover.open >= 1) mover.opening = false;
+  else if (isNew && mover.open <= 0) mover.opening = true;
+}
+export const canSlide = (mover: Mover) => (mover.opening ? mover.open < 1 : mover.open > 0);
+
 /** Slides the panel. Any body in the way stops it. */
 export function slide(world: World, mover: Mover, by: number) {
   const panel = panelOf(world, mover);

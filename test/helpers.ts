@@ -70,11 +70,12 @@ export function put(
   kind: string,
   x: number,
   y: number,
-  o: { player?: boolean; hidden?: boolean; z?: number; on?: string; turn?: number; id?: number } = {},
+  o: { player?: boolean; hidden?: boolean; z?: number; on?: string; turn?: number; id?: number; hp?: number } = {},
 ): Body {
   const k = rules.kinds[kind]!;
   const actor = o.player === false ? null : makeActor(k);
   if (actor && o.hidden === false) actor.hidden = false;
+  if (actor && o.hp) actor.hp = o.hp;
   const body = makeBody(k, o.id ?? nextId++, x, y, o.z ?? 0, o.on ?? 'floor', rotate(1, 0, o.turn ?? 0), actor);
   world.bodies.push(body);
   return body;
@@ -93,6 +94,10 @@ export function run(world: World, seconds: number, intents: (t: number, tick: nu
   return events;
 }
 export const walk = (body: Body, mx: number, my: number) => (): [Body, Intent][] => [[body, { mx, my }]];
+/** Holds the key for things of the house, and maybe a direction. */
+export const hold =
+  (body: Body, mx = 0, my = 0) =>
+  (): [Body, Intent][] => [[body, { mx, my, use: true }]];
 /** Presses once on the first tick. */
 export const press =
   (body: Body, slot: Intent['press']) =>

@@ -9,8 +9,11 @@ import { sameStorey } from './storeys.ts';
 import { contact, type Placed } from './shapes.ts';
 
 export const TICKS_PER_SECOND = 30;
-/** Free space around furniture at the start, metres. */
-const SPACING = 0.12;
+/** Free space around furniture at the start, metres: enough to walk through between any two. */
+const ROOMY = 0.9;
+const TIGHT = 0.12;
+/** What has to be there makes do with less where a small house is full. Decoys are rather left out. */
+const SPACES = [ROOMY, 0.6, 0.3, TIGHT];
 const LONG_AGO = -1e9;
 
 const areaShape = (r: Rect): Placed => ({ x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, ux: 1, uy: 0, hx: (r[2] - r[0]) / 2, hy: (r[3] - r[1]) / 2, r: 0 });
@@ -43,7 +46,15 @@ export function makeBody(kind: Kind, id: number, x: number, y: number, z: number
     npc: null,
   };
 }
-export const makeActor = (kind: Kind): Actor => ({ hp: kind.hp, hidden: true, hiddenTick: LONG_AGO, revealedTick: LONG_AGO, action: null, cooldowns: {} });
+export const makeActor = (kind: Kind): Actor => ({
+  hp: kind.hp,
+  hidden: true,
+  hiddenTick: LONG_AGO,
+  revealedTick: LONG_AGO,
+  action: null,
+  using: false,
+  cooldowns: {},
+});
 
 export function createWorld(scene: Scene, seed: number): World {
   return {
@@ -74,7 +85,7 @@ interface Piece {
 }
 
 /**
- * Starts a match: one piece of furniture per player and decoys up to the mode's total, all hidden.
+ * Starts a match: one piece of furniture per player and as many decoys as the mode has, all hidden.
  * Players and decoys go through one shuffled list and one placement routine, so neither ids, order nor position tell them apart.
  * Decoys that find no room are left out.
  */
@@ -90,7 +101,7 @@ export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKi
     ...picks.map((kind, seat) => ({ kind, seat, needed: true })),
     ...[...new Set(picks)].map((kind) => ({ kind, seat: null, needed: true })),
   ];
-  for (let total = Math.max(rules.mode.furniture, needed.length); total >= needed.length; total--) {
+  for (let total = Math.max(picks.length + rules.mode.decoys, needed.length); total >= needed.length; total--) {
     const list = [...needed];
     while (list.length < total) list.push({ kind: decoyKinds[Math.floor(nextRandom(random) * decoyKinds.length)]!, seat: null, needed: false });
     shuffle(list, random);
@@ -112,7 +123,8 @@ function placeAll(world: World, scene: Scene, rules: Rules, list: Piece[], rando
   const used = new Map<string, number>();
   for (const { kind: id, seat, needed } of list) {
     const kind = rules.kinds[id]!;
-    const body = findPlace(world, scene, kind, world.bodies.length + 1, used, random);
+    let body: Body | null = null;
+    for (const space of needed ? SPACES : [ROOMY]) body ??= findPlace(world, scene, kind, world.bodies.length + 1, used, random, space);
     if (!body && needed) return null;
     if (!body) continue;
     if (seat !== null) {
@@ -132,7 +144,7 @@ function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState
   const used = new Map<string, number>();
   for (const { kind: id, count } of rules.mode.people) {
     for (let i = 0; i < count; i++) {
-      const body = findPlace(world, scene, rules.kinds[id]!, nextBodyId(world), used, random);
+      const body = findPlace(world, scene, rules.kinds[id]!, nextBodyId(world), used, random, TIGHT);
       if (!body) continue;
       body.npc = makeNpc(world, body);
       world.bodies.push(body);
@@ -147,27 +159,27 @@ function shuffle<T>(list: T[], random: RandomState) {
   }
 }
 
-function findPlace(world: World, scene: Scene, kind: Kind, id: number, used: Map<string, number>, random: RandomState): Body | null {
-  for (let attempt = 0; attempt < 2000; attempt++) {
+function findPlace(world: World, scene: Scene, kind: Kind, id: number, used: Map<string, number>, random: RandomState, space: number): Body | null {
+  for (let attempt = 0; attempt < 1000; attempt++) {
     const zone = scene.zones[Math.floor(nextRandom(random) * scene.zones.length)]!;
     const x = toCentimetre(zone.area[0] + nextRandom(random) * (zone.area[2] - zone.area[0]));
     const y = toCentimetre(zone.area[1] + nextRandom(random) * (zone.area[3] - zone.area[1]));
     const facing = rotate(1, 0, (Math.floor(nextRandom(random) * 256) / 256) * 2 * Math.PI);
     const body = makeBody(kind, id, x, y, zone.top, zone.surface, facing, null);
-    if ((used.get(zone.id) ?? 0) >= zone.max || !fits(world, scene, body, zone)) continue;
+    if ((used.get(zone.id) ?? 0) >= zone.max || !fits(world, scene, body, zone, space)) continue;
     used.set(zone.id, (used.get(zone.id) ?? 0) + 1);
     return body;
   }
   return null;
 }
 
-function fits(world: World, scene: Scene, body: Body, zone: Zone) {
+function fits(world: World, scene: Scene, body: Body, zone: Zone, space: number) {
   const ex = body.hx * Math.abs(body.ux) + body.hy * Math.abs(body.uy);
   const ey = body.hx * Math.abs(body.uy) + body.hy * Math.abs(body.ux);
   const [x0, y0, x1, y1] = zone.area;
   if (body.x - ex < x0 || body.x + ex > x1 || body.y - ey < y0 || body.y + ey > y1) return false;
   if (scene.clear.some((c) => Math.abs(c.z - body.z) < 0.5 && contact(areaShape(c.area), body))) return false;
-  if (world.bodies.some((other) => sameStorey(world, other.z, body.z) && contact({ ...body, r: SPACING }, other))) return false;
+  if (world.bodies.some((other) => sameStorey(world, other.z, body.z) && contact({ ...body, r: space }, other))) return false;
   const trial = { ...body };
   separate(trial, world.solids);
   if (Math.abs(trial.x - body.x) + Math.abs(trial.y - body.y) > 1e-9) return false;

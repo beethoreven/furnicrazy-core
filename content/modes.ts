@@ -11,7 +11,7 @@ export interface ModeFile {
 export const classic: Mode = {
   id: 'classic',
   players: [2, 8],
-  furniture: 30,
+  decoys: 10,
   framed: 6,
   seconds: null,
   hurtReveals: true,

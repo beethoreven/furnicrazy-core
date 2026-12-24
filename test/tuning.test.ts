@@ -81,6 +81,19 @@ describe('dials', () => {
     expect(dialsOf('sofa', { sofa: { speed: 2 } }).find((d) => d.key === 'speed')!.follows).toBe(false);
   });
 
+  it('give every piece its own time to hide, to be dizzy, and to slide a door, and its own turning', () => {
+    const own = { hideSeconds: 3, dizzySeconds: 5, doorSeconds: 4, turn: 360 };
+    const { kinds: all, actions } = makeRules(classic, { sofa: own });
+    const of = (id: string) => [actions[`${id}.hide`]!.phases[0]!.seconds, actions[`${id}.dizzy`]!.phases[0]!.seconds, all[id]!.doorSeconds];
+    expect([of('sofa'), of('pouf')]).toEqual([[3, 5, 4], [1.5, 2, 2]]); // prettier-ignore
+    expect(all.sofa!.turn).toBeCloseTo(2 * Math.PI);
+    for (const key of Object.keys(own))
+      expect(
+        dialsOf('sofa').find((d) => d.key === key),
+        key,
+      ).toMatchObject({ follows: true });
+  });
+
   it('keep the distance of a dash when only its time changes', () => {
     const dash = (numbers: Numbers) => dialsOf('sofa', numbers).find((d) => d.key === 'attack.active.dash')!.value;
     expect(dash({ sofa: { 'attack.active.seconds': 0.7 } })).toBeCloseTo(dash({}), 2);
@@ -152,7 +165,7 @@ describe('a tuning file', () => {
   });
 
   it('that is published with a mistake is refused as a whole', () => {
-    expect(readPublished(file({ vacuum: { speed: 2, hp: 9999 } }))).toEqual({ numbers: null, issues: ['vacuum.hp: must be from 20 to 400'] });
+    expect(readPublished(file({ vacuum: { speed: 2, hp: 9999 } }))).toEqual({ numbers: null, issues: ['vacuum.hp: must be from 1 to 400'] });
     expect(readPublished(file({ sofa: { speed: 2, 'attack.active.seconds': 0.05 } })).numbers).toBeNull();
     expect(readPublished('<html>')).toEqual({ numbers: null, issues: ['the file is not valid JSON'] });
     expect(readPublished('{"format":"scene"}').numbers).toBeNull();
@@ -164,7 +177,7 @@ describe('a tuning file', () => {
   });
 
   it('keeps only what changes something', () => {
-    expect(onlyChanges({ shared: { speed: 3 }, vacuum: { speed: 3, hp: 90 }, sofa: { hp: 100 } })).toEqual({ shared: { speed: 3 }, vacuum: { hp: 90 } });
+    expect(onlyChanges({ shared: { speed: 3 }, vacuum: { speed: 3, hp: 90 }, sofa: { hp: 1 } })).toEqual({ shared: { speed: 3 }, vacuum: { hp: 90 } });
   });
 
   it('that comes with this version is sound', () => {

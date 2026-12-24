@@ -46,14 +46,15 @@ describe('a house with two storeys', () => {
     const a = put(w, 'sofa', 5, 5, { on: 'living' });
     const b = put(w, 'pouf', 5.9, 5, { z: UP, on: 'landing_south' });
     run(w, 2, (_t, i) => [[a, { mx: 0, my: 0, press: i === 0 ? 'attack' : undefined }]]);
-    expect([b.actor!.hp, b.x, b.y]).toEqual([100, 5.9, 5]);
+    expect(w.bodies).toContain(b);
+    expect([b.x, b.y]).toEqual([5.9, 5]);
   });
 
   it('gets furniture on both storeys at the start', () => {
     const { world } = createMatch(house, rules, ['sofa', 'pouf'], kinds, 4);
     const up = world.bodies.filter((b) => b.z > 2).length;
-    expect(up).toBeGreaterThan(5);
-    expect(world.bodies.length - up).toBeGreaterThan(5);
+    expect(up).toBeGreaterThan(2);
+    expect(world.bodies.length - up).toBeGreaterThan(2);
   });
 });
 

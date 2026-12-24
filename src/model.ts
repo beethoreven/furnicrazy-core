@@ -29,7 +29,7 @@ export interface Mover {
   travelX: number;
   travelY: number;
   open: number;
-  /** Where the next pull goes. A pull that was cut short is continued, not reversed. */
+  /** Where a pull goes. It stays that way until an end is reached, or whoever pulls says otherwise. */
   opening: boolean;
   /** The timed action that slides it. */
   action: string;
@@ -54,6 +54,8 @@ export interface Actor {
   hiddenTick: number;
   revealedTick: number;
   action: RunningAction | null;
+  /** Whether the key for things of the house was down in the last tick. */
+  using: boolean;
   cooldowns: Record<string, number>;
 }
 /** What makes a body somebody of the house, such as a crawling baby. The rules move it by its kind's brain. */
@@ -165,12 +167,14 @@ export interface World {
   winners: number[] | null;
 }
 
-export type Slot = 'attack' | 'skill' | 'jump' | 'hide' | 'use';
+export type Slot = 'attack' | 'skill' | 'jump' | 'hide';
 export interface Intent {
   /** -1, 0 or 1 on each axis; anything between is allowed. */
   mx: number;
   my: number;
   press?: Slot;
+  /** The key for things of the house is down. A door slides for as long as it is. */
+  use?: boolean;
 }
 
 export interface Phase {
@@ -197,6 +201,8 @@ export interface ActionDef {
   reveals: boolean;
   /** For whoever performs it, the thing it slides counts as shut until the action ends. */
   blindToTarget?: boolean;
+  /** Goes on for as long as the key is down, instead of a set time. */
+  whileHeld?: boolean;
 }
 export interface Kind {
   id: string;
@@ -208,6 +214,8 @@ export interface Kind {
   turn: number;
   stepUp: number;
   hp: number;
+  /** Seconds it takes to slide a door from shut to open. */
+  doorSeconds: number;
   /** Eye height above its own feet. */
   eye: number;
   /** How far it sees, in metres. */
@@ -233,8 +241,8 @@ export interface Trigger {
 export interface Mode {
   id: string;
   players: [min: number, max: number];
-  /** Players' furniture and decoys together. */
-  furniture: number;
+  /** Unless there is no room for as many. */
+  decoys: number;
   /** How far around one's own furniture the picture reaches, in metres. The same for all, whatever they can see. */
   framed: number;
   /** After this many seconds everybody who is left wins together; null for no limit. */

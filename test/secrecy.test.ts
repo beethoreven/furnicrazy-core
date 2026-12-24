@@ -3,7 +3,7 @@ import { classic } from '../content/index.ts';
 import { createMatch, makeActor, makeBody, viewOf, type Body, type Intent, type Slot } from '../src/index.ts';
 import { endlessRules, house, kinds, put, rules, run, worldOf } from './helpers.ts';
 
-const slots: Slot[] = ['hide', 'use'];
+const slots: (Slot | undefined)[] = ['hide', undefined];
 
 describe('a hidden player and a decoy', () => {
   it('fill in the same fields', () => {
@@ -25,7 +25,7 @@ describe('a hidden player and a decoy', () => {
       put(w, 'fridge', 0.49, swapped ? 8 : 6, { id: swapped ? 3 : 2, player: false });
       const out: string[] = [];
       for (let i = 0; i < 60; i++) {
-        const intent: Intent = { mx: -1, my: 0, press: slots[i % slots.length] };
+        const intent: Intent = { mx: -1, my: 0, press: slots[i % slots.length], use: i % 5 < 3 };
         run(w, 1 / 30, () => [[real, intent]]);
         out.push(JSON.stringify(viewOf(w, rules, viewer)));
       }

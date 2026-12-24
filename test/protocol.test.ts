@@ -23,19 +23,19 @@ describe('protocol', () => {
   });
 
   it('keeps room settings within their range', () => {
-    expect(usualSettings()).toEqual({ mode: 'classic', house: 'demo_house', furniture: 30, minutes: '0', numbers: 'published' });
-    expect([allowedValue('mode', 'babies'), allowedValue('mode', 'nope'), allowedValue('mode', 3), allowedValue('furniture', '30')]).toEqual([
+    expect(usualSettings()).toEqual({ mode: 'classic', house: 'demo_house', decoys: 10, minutes: '0', numbers: 'published' });
+    expect([allowedValue('mode', 'babies'), allowedValue('mode', 'nope'), allowedValue('mode', 3), allowedValue('decoys', '30')]).toEqual([
       'babies',
       null,
       null,
       null,
     ]);
     expect([
-      allowedValue('furniture', 999),
-      allowedValue('furniture', -5),
-      allowedValue('furniture', 21.2),
+      allowedValue('decoys', 999),
+      allowedValue('decoys', -5),
+      allowedValue('decoys', 11.7),
       allowedValue('nope', 1),
-      allowedValue('furniture', NaN),
-    ]).toEqual([40, 10, 22, null, null]);
+      allowedValue('decoys', NaN),
+    ]).toEqual([20, 4, 12, null, null]);
   });
 });

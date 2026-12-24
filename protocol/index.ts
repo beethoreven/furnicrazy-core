@@ -4,8 +4,8 @@ import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 2;
-export const CORE_VERSION = '0.2.0';
+export const PROTOCOL = 3;
+export const CORE_VERSION = '0.3.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -46,7 +46,8 @@ export const clientMessage = z.discriminatedUnion('t', [
     seq: z.number().int().nonnegative(),
     mx: axis,
     my: axis,
-    press: z.enum(['attack', 'skill', 'jump', 'hide', 'use']).optional(),
+    press: z.enum(['attack', 'skill', 'jump', 'hide']).optional(),
+    use: z.boolean().optional(),
   }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
@@ -91,7 +92,8 @@ export interface Snapshot {
   off: number[];
   /** Everything of these that is in sight. */
   debris: WireDebris[];
-  movers: [id: string, open: number][];
+  /** `opening`: which way a pull goes on. */
+  movers: [id: string, open: number, opening: boolean][];
 }
 /** `idle`: nobody had done anything for long, and others needed the room. */
 export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy' | 'idle';

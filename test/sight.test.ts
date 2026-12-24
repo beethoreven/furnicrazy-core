@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hiddenBelow, viewOf, type Body, type World } from '../src/index.ts';
-import { decoy, house, put, rules, run, still, walk, worldOf } from './helpers.ts';
+import { decoy, hold, house, put, rules, run, worldOf } from './helpers.ts';
 
 const sees = (w: World, viewer: Body, target: Body) => viewOf(w, rules, viewer).bodies.some((b) => b.key === target.id);
 
@@ -53,36 +53,54 @@ describe('a sliding door', () => {
     return { w, puller, friend, beyond, door: w.movers.find((m) => m.id === 'door_1')! };
   };
 
-  it('shows nothing while shut, and nothing to whoever pulls it until done', () => {
+  it('shows nothing while shut, and nothing to whoever pulls it until they let go', () => {
     const { w, puller, friend, beyond, door } = setUp();
     expect([sees(w, puller, beyond), sees(w, friend, beyond)]).toEqual([false, false]);
-    run(w, 1, (_t, i) => [[puller, i === 0 ? { ...still, press: 'use' } : still]]);
-    expect(door.open).toBeGreaterThan(0.7);
+    run(w, 1.6, hold(puller));
+    expect(door.open).toBeCloseTo(0.8, 1);
     expect([sees(w, puller, beyond), sees(w, friend, beyond)]).toEqual([false, true]);
-    run(w, 0.5);
-    expect(door.open).toBe(1);
+    run(w, 0.1);
     expect(sees(w, puller, beyond)).toBe(true);
   });
 
-  it('stays where it was when the pull is broken off, and goes on from there', () => {
+  it('takes two seconds from shut to open, slides only while the key is down, and stays wherever it is let go', () => {
     const { w, puller, door } = setUp();
-    run(w, 0.6, (_t, i) => [[puller, i === 0 ? { ...still, press: 'use' } : still]]);
-    run(w, 0.1, walk(puller, -1, 0));
-    const half = door.open;
-    expect(half).toBeGreaterThan(0.4);
-    run(w, 1);
-    expect(door.open).toBe(half);
-    run(w, 0.4, (_t, i) => [[puller, i === 0 ? { ...still, press: 'use' } : still]]);
-    expect(door.open).toBeGreaterThan(half);
+    run(w, 0.5, hold(puller));
+    expect(door.open).toBeCloseTo(0.25, 2);
+    run(w, 2);
+    expect(door.open).toBeCloseTo(0.25, 2);
+    run(w, 0.5, hold(puller));
+    expect(door.open).toBeCloseTo(0.5, 2);
+    run(w, 1, hold(puller));
+    expect(door.open).toBe(1);
+    // Holding on does not send it back; pressing anew does.
+    run(w, 1, hold(puller));
+    expect(door.open).toBe(1);
+    run(w, 0.1);
+    run(w, 1, hold(puller));
+    expect(door.open).toBeCloseTo(0.5, 2);
+  });
+
+  it('goes the way the direction keys say, from anywhere', () => {
+    const { w, puller, door } = setUp();
+    const way = Math.sign(door.travelY);
+    run(w, 1, hold(puller));
+    const [x, y] = [puller.x, puller.y];
+    run(w, 0.5, hold(puller, 0, -way));
+    expect(door.open).toBeCloseTo(0.25, 1);
+    run(w, 0.5, hold(puller, 0, way));
+    expect(door.open).toBeCloseTo(0.5, 1);
+    expect([puller.x, puller.y]).toEqual([x, y]);
   });
 
   it('is held by anything standing in it', () => {
     const { w, puller, door } = setUp();
-    run(w, 1.3, (_t, i) => [[puller, i === 0 ? { ...still, press: 'use' } : still]]);
+    run(w, 2.1, hold(puller));
     decoy(w, 'fridge', 5, 2.4, { on: 'kitchen' });
     run(w, 0.5);
-    run(w, 1.3, (_t, i) => [[puller, i === 0 ? { ...still, press: 'use' } : still]]);
+    run(w, 5, hold(puller));
     expect(door.open).toBeGreaterThan(0.2);
     expect(door.open).toBeLessThan(1);
+    expect(puller.actor!.action?.id).toBe('door.slide');
   });
 });

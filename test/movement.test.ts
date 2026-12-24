@@ -64,7 +64,7 @@ describe('heights', () => {
     expect(b.actor!.action).toBeNull();
   });
 
-  it('is dizzy for three seconds after a fall from too high', () => {
+  it('is dizzy for two seconds after a fall from too high', () => {
     const w = worldOf(house);
     const b = put(w, 'vacuum', 10.5, 8.3, { z: 1.5, on: 'loft_1' });
     run(w, 1.2, walk(b, 0, -1));
@@ -72,12 +72,22 @@ describe('heights', () => {
     expect(b.actor!.action?.id).toBe('vacuum.dizzy');
     expect(b.actor!.hidden).toBe(false);
     const { x, y } = b;
-    run(w, 1.5, () => [[b, { mx: 1, my: 0, press: 'attack' }]]);
+    run(w, 0.8, () => [[b, { mx: 1, my: 0, press: 'attack' }]]);
     expect([b.x, b.y]).toEqual([x, y]);
     run(w, 1.6);
     expect(b.actor!.action).toBeNull();
     run(w, 0.5, walk(b, -1, 0));
     expect(b.x).toBeLessThan(x);
+  });
+
+  it('makes whoever it comes down on dizzy too, hidden or not, but nobody beside', () => {
+    const w = worldOf(house);
+    const b = put(w, 'vacuum', 10.5, 8.3, { z: 1.5, on: 'loft_1' });
+    const hit = put(w, 'sofa', 10.5, 7.2);
+    const beside = put(w, 'pouf', 8.6, 7.2);
+    for (let i = 0; i < 45 && !w.events.some((e) => e.type === 'landed'); i++) run(w, 1 / 30, walk(b, 0, -1));
+    expect([b, hit, beside].map((x) => x.actor!.action?.id)).toEqual(['vacuum.dizzy', 'sofa.dizzy', undefined]);
+    expect(hit.actor!.hidden).toBe(false);
   });
 
   it('a hop is only for show; the spring reaches a counter', () => {

@@ -26,7 +26,7 @@ export interface View {
   eye: Eye;
   bodies: SeenBody[];
   debris: Debris[];
-  movers: { id: string; open: number }[];
+  movers: { id: string; open: number; opening: boolean }[];
   /** What blocks this viewer's sight and is known to them. Enough to draw what is in view. */
   blockers: Blocker[];
 }
@@ -89,7 +89,7 @@ export function viewOf(world: World, rules: Rules, viewer: Body): View {
     debris: world.debris.filter((d) => here(d.z) && canSee(eye, range, { ...d, key: `debris:${d.id}`, hx: 0.2, hy: 0.2, r: 0, top: d.z + 0.1 }, blockers)),
     movers: world.movers
       .filter((m) => panelOf(world, m).storey === storey && canSee(eye, range, { ...shutPanel(world, m), key: m.id }, blockers))
-      .map(({ id, open }) => ({ id, open })),
+      .map(({ id, open, opening }) => ({ id, open, opening })),
     blockers: blockers.filter((b) => !b.key.startsWith('body:') || known.has(b.key)),
   };
 }

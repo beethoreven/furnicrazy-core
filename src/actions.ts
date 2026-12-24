@@ -41,6 +41,12 @@ export function interrupt(world: World, rules: Rules, body: Body, reason: string
   world.events.push({ type: 'interrupted', body: body.id, action: running.id, reason });
 }
 
+/** Ends an action that goes on while a key is down. */
+export function letGo(rules: Rules, body: Body) {
+  const running = body.actor!.action;
+  if (running && rules.actions[running.id]!.whileHeld) endAction(rules, body);
+}
+
 /** Puts an action on the body whatever it was doing. */
 export function forceAction(world: World, rules: Rules, body: Body, id: string) {
   if (!body.actor) return;
@@ -66,6 +72,10 @@ export function advanceAction(world: World, rules: Rules, body: Body) {
   running.phase++;
   running.ticks = 0;
   if (running.phase < def.phases.length) return;
+  if (def.whileHeld) {
+    running.phase = 0;
+    return;
+  }
   endAction(rules, body);
   body.actor!.cooldowns[running.id] = toTicks(world, def.cooldown);
 }

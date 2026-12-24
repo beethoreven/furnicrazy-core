@@ -66,7 +66,11 @@ export type Move = Pick<ActionDef, 'phases' | 'cooldown'>;
 export interface Furniture extends Character {
   ready: boolean;
   /** Only where it differs from the values shared by all furniture. */
-  tune?: Partial<Pick<Kind, 'mass' | 'speed' | 'turn' | 'stepUp' | 'hp' | 'eye' | 'sight'>> & { safeFall?: number; dizzySeconds?: number };
+  tune?: Partial<Pick<Kind, 'mass' | 'speed' | 'turn' | 'stepUp' | 'hp' | 'eye' | 'sight' | 'doorSeconds'>> & {
+    safeFall?: number;
+    dizzySeconds?: number;
+    hideSeconds?: number;
+  };
   /** `height` is only for show. `climb` is the highest ledge the hop reaches; without it a hop reaches nothing. */
   jump?: { height: number; seconds: number; climb?: number };
   attack?: Move;

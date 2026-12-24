@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, nextRandom, step, type Intent, type Slot, type World } from '../src/index.ts';
-import { house, kinds, rules } from './helpers.ts';
+import { contact, createMatch, nextRandom, step, type Intent, type Slot, type World } from '../src/index.ts';
+import { allHouses } from '../content/index.ts';
+import { house, kinds, rules, scene } from './helpers.ts';
 
 /** Presses keys at random, more or less like somebody who has never played. */
 function randomPlay(world: World, seats: number[]) {
   const random = world.random.play!;
   const held = new Map<number, Intent>();
-  const slots: Slot[] = ['attack', 'skill', 'jump', 'hide', 'use'];
+  const slots: Slot[] = ['attack', 'skill', 'jump', 'hide'];
   return () => {
     for (const id of seats) {
       if (nextRandom(random) < 0.05) held.set(id, { mx: Math.floor(nextRandom(random) * 3) - 1, my: Math.floor(nextRandom(random) * 3) - 1 });
       const { mx, my } = held.get(id) ?? { mx: 0, my: 0 };
-      held.set(id, nextRandom(random) < 0.04 ? { mx, my, press: slots[Math.floor(nextRandom(random) * slots.length)]! } : { mx, my });
+      held.set(
+        id,
+        nextRandom(random) < 0.04 ? { mx, my, press: slots[Math.floor(nextRandom(random) * slots.length)]! } : { mx, my, use: nextRandom(random) < 0.3 },
+      );
     }
     step(world, rules, held);
   };
@@ -53,11 +57,23 @@ describe('whole matches', () => {
   });
 
   it('start with whatever decoys fit when the house is crowded', () => {
-    const crowded = { ...rules, mode: { ...rules.mode, furniture: 120 } };
+    const crowded = { ...rules, mode: { ...rules.mode, decoys: 120 } };
     const { world, seats } = createMatch(house, crowded, eight, kinds, 2);
     expect(new Set(seats).size).toBe(8);
-    expect(world.bodies.length).toBeGreaterThan(20);
+    expect(world.bodies.length).toBeGreaterThan(14);
     expect(new Set(world.bodies.map((b) => b.id)).size).toBe(world.bodies.length);
+  });
+
+  it('leave room to walk between any two pieces', () => {
+    const roomy = scene(allHouses[1]!);
+    for (let seed = 0; seed < 30; seed++) {
+      const { world } = createMatch(roomy, rules, ['pouf', 'sofa', 'fridge', 'vacuum'], kinds, seed);
+      expect(world.bodies.length).toBe(14);
+      for (const a of world.bodies) {
+        const near = world.bodies.filter((b) => b.id > a.id && Math.abs(a.z - b.z) < 0.5 && contact({ ...a, r: 0.85 }, b));
+        expect(near, `seed ${seed}`).toEqual([]);
+      }
+    }
   });
 
   it('end when one player is left', () => {

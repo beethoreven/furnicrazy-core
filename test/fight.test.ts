@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { decoy, house, kinds, press, put, run, still, walk, worldOf } from './helpers.ts';
 
 describe('hiding', () => {
-  it('takes three seconds standing still', () => {
+  it('takes one and a half seconds standing still', () => {
     const w = worldOf();
     const b = put(w, 'sofa', 6, 5, { hidden: false });
-    run(w, 2.9, press(b, 'hide'));
+    run(w, 1.4, press(b, 'hide'));
     expect(b.actor!.hidden).toBe(false);
     run(w, 0.2);
     expect(b.actor!.hidden).toBe(true);
@@ -19,7 +19,7 @@ describe('hiding', () => {
     run(w, 3);
     expect(mover.actor!.hidden).toBe(false);
 
-    const victim = put(w, 'pouf', 6, 5, { hidden: false });
+    const victim = put(w, 'pouf', 6, 5, { hidden: false, hp: 100 });
     const foe = put(w, 'fridge', 5, 5);
     run(w, 1, (_t, i) => [
       [victim, i === 0 ? { ...still, press: 'hide' } : still],
@@ -41,20 +41,27 @@ describe('hiding', () => {
 
 describe('attacks', () => {
   for (const kind of kinds) {
-    it(`${kind} hurts a player in front, not one behind, and can be seen coming`, () => {
+    it(`${kind} breaks a player in front with one use, not one behind, and can be seen coming`, () => {
       const w = worldOf();
       const a = put(w, kind, 6, 5);
       const front = put(w, 'pouf', 6 + a.hx + 0.5, 5);
       const behind = put(w, 'pouf', 6 - a.hx - 0.9, 5);
       run(w, 0.4, press(a, 'attack'));
-      expect(front.actor!.hp).toBe(100);
+      expect(w.bodies).toContain(front);
       expect(a.actor!.hidden).toBe(false);
       run(w, 2);
-      expect(front.actor!.hp).toBeLessThan(85);
-      expect(front.actor!.hidden).toBe(false);
-      expect(behind.actor!.hp).toBe(100);
+      expect(w.bodies).not.toContain(front);
+      expect(w.bodies).toContain(behind);
     });
   }
+
+  it('takes more hits where furniture is given more health', () => {
+    const w = worldOf();
+    const a = put(w, 'fridge', 6, 5);
+    const b = put(w, 'pouf', 6.8, 5, { hp: 30 });
+    run(w, 2, press(a, 'attack'));
+    expect([b.actor!.hp, b.actor!.hidden]).toEqual([10, false]);
+  });
 
   it('only shoves a decoy: it cannot be broken', () => {
     const w = worldOf();
@@ -70,7 +77,6 @@ describe('attacks', () => {
     const w = worldOf();
     const a = put(w, 'fridge', 6, 5);
     const b = put(w, 'pouf', 6.8, 5);
-    b.actor!.hp = 10;
     const events = run(w, 1.5, press(a, 'attack'));
     expect(events.some((e) => e.type === 'eliminated' && e.body === b.id && e.by === a.id)).toBe(true);
     expect(w.bodies).not.toContain(b);
@@ -88,14 +94,13 @@ describe('attacks', () => {
       [a, i === 0 ? { ...still, press: 'attack' } : still],
       [high, i === 0 ? { ...still, press: 'attack' } : still],
     ]);
-    expect([b.actor!.hp, low.actor!.hp]).toEqual([100, 100]);
+    expect(w.bodies).toEqual([a, b, high, low]);
   });
 
   it('two that finish each other in the same tick both go out, sharing a rank', () => {
     const w = worldOf();
     const a = put(w, 'fridge', 6, 5);
     const b = put(w, 'fridge', 7.2, 5, { turn: Math.PI });
-    a.actor!.hp = b.actor!.hp = 5;
     run(w, 1.5, (_t, i) => [a, b].map((x) => [x, i === 0 ? { ...still, press: 'attack' } : still]));
     expect(w.out).toEqual([[a.id, b.id]]);
   });

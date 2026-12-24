@@ -1,12 +1,13 @@
-import { advanceAction, currentPhase, forceAction, interrupt, reveal, startAction } from './actions.ts';
+import { advanceAction, currentPhase, forceAction, interrupt, letGo, reveal, startAction } from './actions.ts';
 import { continueFall, moveUnderOwnPower } from './ground.ts';
 import { clamp, length } from './math.ts';
 import type { Body, Intent, World } from './model.ts';
-import { reachableMover } from './movers.ts';
+import { canSlide, chooseWay, reachableMover } from './movers.ts';
 import { pushBodies } from './push.ts';
 import { makeBody } from './match.ts';
 import { admitPeople, movePeople, noticeTouches } from './people.ts';
 import type { Rules } from './rules.ts';
+import { contact } from './shapes.ts';
 
 /** A hidden body must get at least this share of the way it asked for; otherwise the key press is ignored altogether. */
 const REAL_MOVE = 0.25;
@@ -41,17 +42,26 @@ function act(world: World, rules: Rules, body: Body, intent: Intent | undefined)
   const actor = body.actor!;
   for (const id in actor.cooldowns) actor.cooldowns[id] = Math.max(0, actor.cooldowns[id]! - 1);
   if (intent && (intent.mx !== 0 || intent.my !== 0)) interrupt(world, rules, body, 'move');
-  if (intent?.press === 'use') {
-    const mover = reachableMover(world, body);
-    if (mover && startAction(world, rules, body, mover.action, mover.id)) {
-      if (mover.open >= 1) mover.opening = false;
-      else if (mover.open <= 0) mover.opening = true;
-    }
-  } else if (intent?.press) {
+  pull(world, rules, body, intent);
+  if (intent?.press) {
     const id = rules.kinds[body.kind]!.slots[intent.press];
     if (id) startAction(world, rules, body, id);
   }
   if (actor.action) advanceAction(world, rules, body);
+}
+
+/** Slides a door for as long as the key is down. Letting go leaves it where it is. */
+function pull(world: World, rules: Rules, body: Body, intent: Intent | undefined) {
+  const actor = body.actor!;
+  const isNew = !actor.using;
+  actor.using = intent?.use === true;
+  const mover = actor.using ? reachableMover(world, body) : null;
+  const pulled = actor.action?.target;
+  if (!mover || !intent || (pulled && pulled !== mover.id)) return letGo(rules, body);
+  if (actor.action && !pulled) return;
+  chooseWay(mover, intent.mx, intent.my, isNew);
+  if (!canSlide(mover)) letGo(rules, body);
+  else if (!pulled) startAction(world, rules, body, mover.action, mover.id);
 }
 
 function wish(rules: Rules, body: Body, intent: Intent | undefined): [number, number] {
@@ -65,6 +75,10 @@ function wish(rules: Rules, body: Body, intent: Intent | undefined): [number, nu
   return [mx * speed, my * speed];
 }
 
+/** Players' furniture that `body` has come down on. */
+const under = (world: World, body: Body) =>
+  world.bodies.filter((b) => b !== body && b.actor && !b.fall && b.z < body.z + body.height && body.z < b.z + b.height && contact(body, b));
+
 /** Returns whether the body walked by itself. */
 function move(world: World, rules: Rules, body: Body, intent: Intent | undefined): boolean {
   if (body.npc) return false;
@@ -73,7 +87,10 @@ function move(world: World, rules: Rules, body: Body, intent: Intent | undefined
     if (height === null) return false;
     world.events.push({ type: 'landed', body: body.id, height });
     const { safe, action } = rules.kinds[body.kind]!.fall;
-    if (height > safe) forceAction(world, rules, body, action);
+    if (height > safe) {
+      for (const other of under(world, body)) forceAction(world, rules, other, rules.kinds[other.kind]!.fall.action);
+      forceAction(world, rules, body, action);
+    }
     return false;
   }
   let [wx, wy] = wish(rules, body, intent);
