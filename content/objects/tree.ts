@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** Its crown reaches no farther than what others bump into, so that it hides nobody from above. */
 export const tree: FixedObject = {
   name: '樹',
+  en: { name: 'Tree' },
   rules: { id: 'tree', size: [110, 110], top: 230, stand: false, blocksMove: true, look: 'tree' },
   colours: ['#7cb067', '#4f7f45'],
   model: {

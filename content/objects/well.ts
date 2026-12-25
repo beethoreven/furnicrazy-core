@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const well: FixedObject = {
   name: '水井',
+  en: { name: 'Well' },
   rules: { id: 'well', size: [120, 120], top: 80, stand: false, blocksMove: true, look: 'well' },
   colours: ['#c2c3bd', '#93968f'],
   model: {

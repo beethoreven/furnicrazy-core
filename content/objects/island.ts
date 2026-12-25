@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const island: FixedObject = {
   name: '中島',
+  en: { name: 'Kitchen island' },
   rules: { id: 'island', size: [260, 100], lengths: [160, 400], top: 90, stand: true, blocksMove: true, look: 'island' },
   colours: ['#eef0ee', '#8fa7a5'],
   patches: [

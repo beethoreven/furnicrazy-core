@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const car: FixedObject = {
   name: '汽車',
+  en: { name: 'Car' },
   rules: { id: 'car', size: [190, 400], top: 145, stand: false, blocksMove: true, look: 'car' },
   colours: ['#f0a35e', '#b96f35'],
   model: {

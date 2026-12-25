@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const counter: FixedObject = {
   name: '流理台',
+  en: { name: 'Counter' },
   rules: { id: 'counter', size: [240, 60], lengths: [60, 480], top: 90, stand: true, blocksMove: true, look: 'counter' },
   colours: ['#f7c98f', '#c98a50'],
   patches: [

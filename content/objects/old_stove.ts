@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** Built of brick, with holes for big pans. */
 export const old_stove: FixedObject = {
   name: '大灶',
+  en: { name: 'Brick stove' },
   rules: { id: 'old_stove', size: [200, 90], top: 80, stand: false, blocksMove: true, look: 'old_stove' },
   colours: ['#d99a7c', '#a9634a'],
   model: {

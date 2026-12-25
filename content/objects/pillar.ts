@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const pillar: FixedObject = {
   name: '柱子',
+  en: { name: 'Pillar' },
   rules: { id: 'pillar', size: [40, 40], top: 240, stand: false, blocksMove: true, look: 'pillar' },
   colours: ['#fff6e6', '#dcc3a0'],
   model: {

@@ -3,6 +3,7 @@ import type { Furniture } from '../types.ts';
 export const washer: Furniture = {
   id: 'washer',
   name: '洗衣機',
+  en: { name: 'Washing Machine' },
   ready: true,
   size: { width: 0.64, depth: 0.66, height: 0.9 },
   model: {
@@ -122,6 +123,7 @@ export const washer: Furniture = {
   },
   attack: {
     about: '門甩開又關上，撞飛前面的',
+    en: { about: 'Swings its door open and shut, and knocks away whoever is in front' },
     cooldown: 1,
     phases: [
       { name: 'windup', seconds: 0.4, move: 0.4 },
@@ -136,6 +138,7 @@ export const washer: Furniture = {
   },
   skill: {
     about: '丟出衣服、褲子、內褲，飛到誰就打到誰',
+    en: { about: 'Throws shirts, pants and underwear that hurt whoever they hit' },
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.2 },

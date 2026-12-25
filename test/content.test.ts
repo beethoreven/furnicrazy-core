@@ -1,6 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allFurniture, allHouses, allNpcs, allObjects, classic, demoHouse, extras, makeRules, objectRules } from '../content/index.ts';
+import {
+  allFurniture,
+  allHouses,
+  allNpcs,
+  allFloors,
+  allObjects,
+  classic,
+  demoHouse,
+  extras,
+  houses,
+  makeRules,
+  objectRules,
+  practiceHouse,
+  roomSettings,
+} from '../content/index.ts';
 import { builtInEffects, builtInEndings, defineRules, loadScene, type SceneFile } from '../src/index.ts';
 
 const load = (change: (file: any) => void) => {
@@ -41,6 +55,21 @@ describe('content', () => {
       for (const slot of ['attack', 'skill'] as const) expect(f[slot]?.about, `${f.id}.${slot}`).toMatch(/^[^a-z]{3,20}$/i);
       expect(f.model.sockets?.tell, f.id).toBeDefined();
     }
+  });
+
+  it('says in English whatever players read in Chinese', () => {
+    const lost: string[] = [];
+    const look = (value: unknown, at: string, isEnglish: boolean) => {
+      if (typeof value === 'string' && isEnglish && (value === '' || /\p{Script=Han}/u.test(value))) lost.push(at);
+      if (typeof value !== 'object' || value === null) return;
+      for (const [key, inner] of Object.entries(value)) look(inner, `${at}.${key}`, isEnglish || key === 'en');
+      const { en } = value as { en?: object };
+      for (const key of ['name', 'about', 'building', 'credit']) if (en && key in value && !(key in en)) lost.push(`${at}.en.${key}`);
+    };
+    // A house keeps its name in its scene.
+    const files = [practiceHouse, ...houses].map(({ scene, ...file }) => ({ name: scene.name, ...file }));
+    look({ allFurniture, allFloors, allObjects, extras, files, roomSettings }, 'content', false);
+    expect(lost).toEqual([]);
   });
 
   it('has every motion that its models refer to', () => {

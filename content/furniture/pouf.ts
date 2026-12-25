@@ -3,6 +3,7 @@ import type { Furniture, Part } from '../types.ts';
 export const pouf: Furniture = {
   id: 'pouf',
   name: '圓凳',
+  en: { name: 'Pouf' },
   ready: true,
   size: { width: 0.6, depth: 0.6, height: 0.4 },
   model: {
@@ -110,6 +111,7 @@ export const pouf: Furniture = {
   },
   attack: {
     about: '彈出去撞',
+    en: { about: 'Springs forward and rams' },
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.3 },
@@ -119,6 +121,7 @@ export const pouf: Furniture = {
   },
   skill: {
     about: '高高彈起，落地震傷周圍，也跳得上流理台',
+    en: { about: 'Bounces high and shakes everything around when it lands; also gets onto counters' },
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0 },

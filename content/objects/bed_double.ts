@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const bed_double: FixedObject = {
   name: '雙人床',
+  en: { name: 'Double bed' },
   rules: { id: 'bed_double', size: [170, 210], top: 60, stand: false, blocksMove: true, look: 'bed_double' },
   colours: ['#b98458', '#8d5f3c'],
   model: {

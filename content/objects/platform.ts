@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** High enough that those on it and those beside it cannot reach each other. */
 export const platform: FixedObject = {
   name: '木地台',
+  en: { name: 'Wooden platform' },
   rules: { id: 'platform', size: [360, 260], lengths: [240, 600], top: 50, stand: true, blocksMove: true, look: 'platform' },
   colours: ['#b98b69', '#8d6348'],
   patches: [

@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const stone_lantern: FixedObject = {
   name: '石燈籠',
+  en: { name: 'Stone lantern' },
   rules: { id: 'stone_lantern', size: [60, 60], top: 150, stand: false, blocksMove: true, look: 'stone_lantern' },
   colours: ['#cfd0c9', '#94978f'],
   model: {

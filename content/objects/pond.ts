@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** Nobody walks through it, but everybody looks across. */
 export const pond: FixedObject = {
   name: '水池',
+  en: { name: 'Pond' },
   rules: { id: 'pond', size: [300, 200], lengths: [160, 700], top: 22, stand: false, blocksMove: true, look: 'pond' },
   colours: ['#c4c6bd', '#8f928a'],
   patches: [

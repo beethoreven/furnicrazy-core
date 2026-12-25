@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const piano: FixedObject = {
   name: '鋼琴',
+  en: { name: 'Piano' },
   rules: { id: 'piano', size: [160, 170], top: 100, stand: false, blocksMove: true, look: 'piano' },
   colours: ['#3b3a44', '#26252d'],
   model: {

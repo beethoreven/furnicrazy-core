@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const bathtub: FixedObject = {
   name: '浴缸',
+  en: { name: 'Bathtub' },
   rules: { id: 'bathtub', size: [180, 90], top: 58, stand: false, blocksMove: true, look: 'bathtub' },
   colours: ['#ffffff', '#cfdde2'],
   model: {

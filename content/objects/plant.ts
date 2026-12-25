@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const plant: FixedObject = {
   name: '盆栽',
+  en: { name: 'Potted plant' },
   rules: { id: 'plant', size: [60, 60], top: 130, stand: false, blocksMove: true, look: 'plant' },
   colours: ['#7fb069', '#5d8a4c'],
   model: {

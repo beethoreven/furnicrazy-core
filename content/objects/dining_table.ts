@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const dining_table: FixedObject = {
   name: '餐桌',
+  en: { name: 'Dining table' },
   rules: { id: 'dining_table', size: [220, 100], lengths: [140, 400], top: 75, stand: false, blocksMove: true, look: 'dining_table' },
   colours: ['#c58a5c', '#875838'],
   patches: [

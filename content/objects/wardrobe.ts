@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const wardrobe: FixedObject = {
   name: '衣櫃',
+  en: { name: 'Wardrobe' },
   rules: { id: 'wardrobe', size: [180, 60], lengths: [100, 300], top: 210, stand: false, blocksMove: true, look: 'wardrobe' },
   colours: ['#c79a72', '#96694a'],
   patches: [

@@ -6,7 +6,8 @@ import { classic, extras, modeWith } from './modes.ts';
 export interface RoomSetting {
   id: string;
   name: string;
-  options: { value: string; name: string; about?: string }[];
+  en: { name: string };
+  options: { value: string; name: string; about?: string; en: { name: string; about?: string } }[];
   usual: string;
   /** Switches something on that is played on top of the basic rules. */
   isExtra?: true;
@@ -20,6 +21,7 @@ export const OFF = 'off';
 
 const LONGEST = 720;
 const lengthInWords = (seconds: number) => (seconds === 0 ? '不限' : seconds < 120 ? `${seconds} 秒` : `${seconds / 60} 分鐘`);
+const lengthInEnglish = (seconds: number) => (seconds === 0 ? 'No limit' : seconds < 120 ? `${seconds} seconds` : `${seconds / 60} minutes`);
 const DECOYS: Record<string, number> = { few: 0.6, usual: 1, many: 1.7 };
 
 export const roomSettings: RoomSetting[] = [
@@ -27,43 +29,63 @@ export const roomSettings: RoomSetting[] = [
   ...extras.map((e): RoomSetting => ({
     id: e.id,
     name: e.name,
+    en: { name: e.en.name },
     usual: OFF,
     options: [
-      { value: OFF, name: '關' },
-      { value: ON, name: '開', about: e.about },
+      { value: OFF, name: '關', en: { name: 'Off' } },
+      { value: ON, name: '開', about: e.about, en: { name: 'On', about: e.en.about } },
     ],
     isExtra: true,
   })),
   {
     id: 'house',
     name: '房子',
+    en: { name: 'House' },
     usual: ANY,
     options: [
-      { value: ANY, name: '隨機', about: '每一場換一間，照人數挑大小。' },
-      ...houses.map((h) => ({ value: h.scene.id, name: h.scene.name, about: h.about })),
+      {
+        value: ANY,
+        name: '隨機',
+        about: '每一場換一間，照人數挑大小。',
+        en: { name: 'Random', about: 'Another house every match, sized for the number of players.' },
+      },
+      ...houses.map((h) => ({ value: h.scene.id, name: h.scene.name, about: h.about, en: { name: h.en.name, about: h.en.about } })),
     ],
   },
   {
     id: 'decoys',
     name: '假傢俱',
+    en: { name: 'Decoys' },
     usual: 'usual',
     options: [
-      { value: 'few', name: '少' },
-      { value: 'usual', name: '普通', about: '房子越大，假傢俱越多。' },
-      { value: 'many', name: '多' },
+      { value: 'few', name: '少', en: { name: 'Few' } },
+      { value: 'usual', name: '普通', about: '房子越大，假傢俱越多。', en: { name: 'Normal', about: 'The bigger the house, the more decoys.' } },
+      { value: 'many', name: '多', en: { name: 'Many' } },
     ],
   },
   {
     id: 'seconds',
     name: '每場時間',
+    en: { name: 'Match length' },
     usual: String(classic.seconds ?? 0),
     options: [60, 120, 180, 300, 480, LONGEST, 0].map((s) => ({
       value: String(s),
       name: lengthInWords(s),
       about: s === 0 ? `打到只剩一件傢俱為止。開「傢俱維修」時最多 ${LONGEST / 60} 分鐘。` : '時間到就結算。',
+      en: {
+        name: lengthInEnglish(s),
+        about:
+          s === 0 ? `Until one piece of furniture is left. With Furniture Repair on, ${LONGEST / 60} minutes at most.` : 'Points are counted when time is up.',
+      },
     })),
   },
-  { id: 'numbers', name: '傢俱數值', usual: 'published', options: [{ value: 'published', name: '正式的' }] },
+  {
+    id: 'numbers',
+    name: '傢俱數值',
+    en: { name: 'Furniture numbers' },
+    usual: 'published',
+    options: [{ value: 'published', name: '正式的', en: { name: 'Official' } }],
+  },
 ];
 
 export const usualSettings = (): Record<string, SettingValue> => Object.fromEntries(roomSettings.map((s) => [s.id, s.usual]));

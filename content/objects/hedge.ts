@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** Just too high to look over from the ground. */
 export const hedge: FixedObject = {
   name: '灌木叢',
+  en: { name: 'Shrub' },
   rules: { id: 'hedge', size: [200, 60], lengths: [80, 600], top: 130, stand: false, blocksMove: true, look: 'hedge' },
   colours: ['#86bb6d', '#588a4b'],
   patches: [

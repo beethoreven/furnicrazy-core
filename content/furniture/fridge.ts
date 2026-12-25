@@ -3,6 +3,7 @@ import type { Furniture } from '../types.ts';
 export const fridge: Furniture = {
   id: 'fridge',
   name: '冰箱',
+  en: { name: 'Fridge' },
   ready: true,
   size: { width: 0.8, depth: 0.78, height: 1.8 },
   model: {
@@ -153,6 +154,7 @@ export const fridge: Furniture = {
   },
   attack: {
     about: '甩開門，掃過前面',
+    en: { about: 'Flings its door open and sweeps the space in front' },
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0.3 },
@@ -167,6 +169,7 @@ export const fridge: Furniture = {
   },
   skill: {
     about: '整台往前倒下去壓，爬起來比較慢',
+    en: { about: 'Topples forward onto whoever is there, and takes a while to get up' },
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.65, move: 0 },

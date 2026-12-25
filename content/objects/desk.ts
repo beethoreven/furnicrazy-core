@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const desk: FixedObject = {
   name: '書桌',
+  en: { name: 'Desk' },
   rules: { id: 'desk', size: [150, 70], top: 75, stand: false, blocksMove: true, look: 'desk' },
   colours: ['#a8744c', '#74492d'],
   patches: [

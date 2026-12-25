@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const altar: FixedObject = {
   name: '供桌',
+  en: { name: 'Altar table' },
   rules: { id: 'altar', size: [260, 70], top: 115, stand: false, blocksMove: true, look: 'altar' },
   colours: ['#b4493c', '#7f2f27'],
   model: {

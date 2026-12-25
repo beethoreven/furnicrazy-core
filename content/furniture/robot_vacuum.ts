@@ -3,6 +3,7 @@ import type { Furniture } from '../types.ts';
 export const robot_vacuum: Furniture = {
   id: 'robot_vacuum',
   name: '掃地機器人',
+  en: { name: 'Robot Vacuum' },
   ready: true,
   size: { width: 0.42, depth: 0.42, height: 0.13 },
   model: {
@@ -136,6 +137,7 @@ export const robot_vacuum: Furniture = {
   },
   attack: {
     about: '直直衝過去，越衝越快',
+    en: { about: 'Charges straight ahead, faster and faster' },
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.45, move: 0 },
@@ -152,6 +154,7 @@ export const robot_vacuum: Furniture = {
   },
   skill: {
     about: '鑽到別的傢俱底下躲起來',
+    en: { about: 'Slips under other furniture to hide' },
     cooldown: 5,
     phases: [
       { name: 'windup', seconds: 0.25, move: 0.6 },

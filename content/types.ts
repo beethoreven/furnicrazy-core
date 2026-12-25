@@ -52,6 +52,7 @@ export interface MotionRef {
   every?: number;
 }
 
+/** Whatever players read is there in Chinese; `en` holds the same fields in English. */
 export interface Character {
   id: string;
   name: string;
@@ -70,10 +71,12 @@ export interface Person extends Character {
 export interface Move extends Pick<ActionDef, 'phases' | 'cooldown'> {
   /** What it does, in a few words for whoever chooses furniture. */
   about: string;
+  en: { about: string };
 }
 
 /** One piece of furniture, complete in one file. Leave out what is not made yet and keep `ready` false until it may be played. */
 export interface Furniture extends Character {
+  en: { name: string };
   ready: boolean;
   attack?: Move;
   skill?: Move;
@@ -84,6 +87,7 @@ export type Patch = [along0: number, across0: number, along1: number, across1: n
 /** A fixed part of a house, complete in one file. */
 export interface FixedObject {
   name: string;
+  en: { name: string };
   rules: SceneObject;
   colours: [top: string, side: string];
   patches?: Patch[];

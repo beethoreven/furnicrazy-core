@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** A big bath with a stone rim, for many at once. Nobody walks through it, but everybody looks over it. */
 export const hot_bath: FixedObject = {
   name: '大浴池',
+  en: { name: 'Hot spring bath' },
   rules: { id: 'hot_bath', size: [360, 240], lengths: [240, 600], top: 28, stand: false, blocksMove: true, look: 'hot_bath' },
   colours: ['#a9aaa2', '#7f817a'],
   patches: [

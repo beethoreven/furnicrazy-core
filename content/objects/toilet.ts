@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const toilet: FixedObject = {
   name: '馬桶',
+  en: { name: 'Toilet' },
   rules: { id: 'toilet', size: [50, 75], top: 70, stand: false, blocksMove: true, look: 'toilet' },
   colours: ['#ffffff', '#cfdde2'],
   model: {

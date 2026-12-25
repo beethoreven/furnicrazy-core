@@ -7,8 +7,8 @@ import type { SlimSnapshot } from './snapshots.ts';
 export * from './snapshots.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 8;
-export const CORE_VERSION = '2.0.0';
+export const PROTOCOL = 9;
+export const CORE_VERSION = '2.1.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -67,6 +67,7 @@ export interface LobbyPlayer {
   slot: number;
   /** Played by the server. */
   computer: boolean;
+  /** Of a computer only its number, as everybody reads the rest in their own language. */
   name: string;
   ready: boolean;
   host: boolean;
@@ -118,6 +119,8 @@ export interface Snapshot {
 /** How somebody did in a match, best first. The same number of points is the same place. */
 export interface Place {
   player: number;
+  computer: boolean;
+  /** Of a computer only its number. */
   name: string;
   kind: string;
   place: number;
@@ -130,6 +133,12 @@ export interface Place {
 }
 /** `full`: the room. `busy`: the whole server. `removed`: by the host. */
 export type Farewell = 'full' | 'removed' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
+/**
+ * What the server has to say to a room. Players of one room may read different languages, so it is put into words by each page.
+ * `removed`: the host has asked `name` to leave, and the room has another code. `no_floor`: the house does not hold all the
+ * furniture. `not_begun`: the match did not begin for another reason. `used_up`: no more matches until midnight UTC.
+ */
+export type News = { id: 'removed'; name: string; room: string } | { id: 'no_floor' } | { id: 'not_begun' } | { id: 'used_up' };
 export type ServerMessage =
   /** Comes again when the room gets another code. */
   | { t: 'welcome'; room: string; seat: string; you: number }
@@ -154,4 +163,5 @@ export type ServerMessage =
   | { t: 'out'; player: number; left: number; yours: boolean }
   | { t: 'over'; places: Place[] }
   | { t: 'chat'; from: string; text: string; dead: boolean }
+  | { t: 'news'; news: News }
   | { t: 'bye'; why: Farewell };

@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const sliding_door: FixedObject = {
   name: '拉門',
+  en: { name: 'Sliding door' },
   rules: {
     id: 'sliding_door',
     size: [180, 6],

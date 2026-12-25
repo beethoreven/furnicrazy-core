@@ -25,6 +25,7 @@ const ball = (joint: string, x: number, size: number): Part => ({
 export const vacuum: Furniture = {
   id: 'vacuum',
   name: '吸塵器',
+  en: { name: 'Vacuum Cleaner' },
   ready: true,
   size: { width: 0.56, depth: 0.9, height: 0.46 },
   model: {
@@ -171,6 +172,7 @@ export const vacuum: Furniture = {
   },
   attack: {
     about: '伸出吸頭戳一下',
+    en: { about: 'Jabs with its nozzle' },
     cooldown: 1,
     phases: [
       { name: 'windup', seconds: 0.4, move: 0.4 },
@@ -185,6 +187,7 @@ export const vacuum: Furniture = {
   },
   skill: {
     about: '兩秒內可以邊走邊吸，吸到嘴邊就磨',
+    en: { about: 'Vacuums on the move for two seconds, and grinds up whoever reaches the nozzle' },
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.4, move: 0.6 },

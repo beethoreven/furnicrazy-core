@@ -3,6 +3,7 @@ import type { Furniture } from '../types.ts';
 export const sofa: Furniture = {
   id: 'sofa',
   name: '單人座沙發',
+  en: { name: 'Armchair' },
   ready: true,
   size: { width: 1, depth: 0.95, height: 0.82 },
   model: {
@@ -151,6 +152,7 @@ export const sofa: Furniture = {
   },
   attack: {
     about: '整張往前撲',
+    en: { about: 'Pounces forward with its whole weight' },
     cooldown: 1.5,
     phases: [
       { name: 'windup', seconds: 0.5, move: 0 },
@@ -160,6 +162,7 @@ export const sofa: Furniture = {
   },
   skill: {
     about: '抓著抱枕甩一整圈',
+    en: { about: 'Swings a cushion all the way around' },
     cooldown: 6,
     phases: [
       { name: 'windup', seconds: 0.55, move: 0.2 },

@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const loft: FixedObject = {
   name: '高台',
+  en: { name: 'Loft' },
   rules: { id: 'loft', size: [200, 90], top: 150, stand: true, blocksMove: true, look: 'loft' },
   colours: ['#e9b8a0', '#a8674c'],
   patches: [

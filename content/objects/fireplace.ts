@@ -3,6 +3,7 @@ import type { FixedObject } from '../types.ts';
 /** With its chimney it goes up to the ceiling. */
 export const fireplace: FixedObject = {
   name: '壁爐',
+  en: { name: 'Fireplace' },
   rules: { id: 'fireplace', size: [180, 60], top: 235, stand: false, blocksMove: true, look: 'fireplace' },
   colours: ['#d99a80', '#b0664d'],
   model: {

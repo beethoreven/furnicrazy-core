@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const rock: FixedObject = {
   name: '大石頭',
+  en: { name: 'Boulder' },
   rules: { id: 'rock', size: [130, 90], top: 70, stand: false, blocksMove: true, look: 'rock' },
   colours: ['#b5b7b2', '#83867f'],
   model: {

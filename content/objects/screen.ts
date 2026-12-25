@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const screen: FixedObject = {
   name: '屏風',
+  en: { name: 'Folding screen' },
   rules: { id: 'screen', size: [180, 20], top: 170, stand: false, blocksMove: true, look: 'screen' },
   colours: ['#c99a5e', '#f3e6c8'],
   model: {

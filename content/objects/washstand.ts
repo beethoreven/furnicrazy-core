@@ -2,6 +2,7 @@ import type { FixedObject } from '../types.ts';
 
 export const washstand: FixedObject = {
   name: '洗手台',
+  en: { name: 'Washbasin' },
   rules: { id: 'washstand', size: [120, 50], lengths: [80, 260], top: 85, stand: false, blocksMove: true, look: 'washstand' },
   colours: ['#f4f1ea', '#a9b9b5'],
   patches: [
