@@ -41,6 +41,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('setting'), id: kind, value: z.string().max(32) }),
   /** Puts a computer player into an empty slot, or takes one away. */
   z.strictObject({ t: z.literal('slot'), at: z.number().int().nonnegative(), computer: z.boolean() }),
+  /** Asks somebody to leave the room, who cannot come back with the link they have. */
+  z.strictObject({ t: z.literal('remove'), player: z.number().int().nonnegative() }),
   z.strictObject({ t: z.literal('start') }),
   /** The host does not want to wait for a turn any longer. */
   z.strictObject({ t: z.literal('stay') }),
@@ -126,9 +128,10 @@ export interface Place {
   /** Never broken, where that is worth points. */
   unbroken: boolean;
 }
-/** `full`: the room. `busy`: the whole server. */
-export type Farewell = 'full' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
+/** `full`: the room. `busy`: the whole server. `removed`: by the host. */
+export type Farewell = 'full' | 'removed' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
 export type ServerMessage =
+  /** Comes again when the room gets another code. */
   | { t: 'welcome'; room: string; seat: string; you: number }
   | {
       t: 'room';
