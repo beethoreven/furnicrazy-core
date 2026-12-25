@@ -1,6 +1,13 @@
 /** Plain numbers, so a world with its generators can be copied as JSON. */
 export type RandomState = [number, number, number, number];
 
+/**
+ * Where the chance in a match comes from: a number, from which everything can be repeated, or a function that draws a fresh
+ * state for every stream. A match among people needs the latter: whoever knows the number knows how the house was furnished.
+ */
+export type Seed = number | ((stream: string) => RandomState);
+export const randomFor = (seed: Seed, stream: string): RandomState => (typeof seed === 'number' ? seedRandom(seed, stream) : seed(stream));
+
 export function seedRandom(seed: number, stream: string): RandomState {
   let h = seed | 0;
   for (let i = 0; i < stream.length; i++) h = Math.imul(h ^ stream.charCodeAt(i), 0x01000193);

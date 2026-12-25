@@ -2,10 +2,13 @@ import { z } from 'zod';
 import type { Numbers } from '../content/tuning.ts';
 import type { Body } from '../src/model.ts';
 import type { SceneFile } from '../src/scene/format.ts';
+import type { SlimSnapshot } from './snapshots.ts';
+
+export * from './snapshots.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 7;
-export const CORE_VERSION = '0.5.4';
+export const PROTOCOL = 8;
+export const CORE_VERSION = '0.6.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -17,7 +20,7 @@ export const LIMITS = {
   chatSecondsPerMessage: 1.5,
 };
 /** Largest house file a player may bring. */
-export const HOUSE_BYTES = 262_144;
+export const HOUSE_BYTES = 131_072;
 export const ROOM_CODE = /^[A-HJKMNP-Z2-9]{5}$/;
 
 const kind = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
@@ -75,9 +78,10 @@ export interface WireBody {
   y: number;
   z: number;
   facing: number;
+  /** Ticks, like `since` and `from`: how long ago that is changes all the time, when it was does not. */
   struck?: number;
   safe?: true;
-  alive?: { since: number; moving: boolean; action?: { id: string; phase: number; progress: number } };
+  alive?: { since: number; moving: boolean; action?: { id: string; phase: number; from: number } };
 }
 export interface WireDebris {
   kind: string;
@@ -86,6 +90,7 @@ export interface WireDebris {
   z: number;
   facing: number;
 }
+/** What a client knows after a message. What is sent leaves out whatever is still the same. */
 export interface Snapshot {
   t: 'snap';
   tick: number;
@@ -139,9 +144,9 @@ export type ServerMessage =
     }
   /** Once a second while a room waits. `ahead`: rooms that come first. `seconds`: how long it takes at most, or null if nobody knows. */
   | { t: 'queue'; ahead: number; seconds: number | null }
-  /** Everything a client needs to run the same rules. */
-  | { t: 'start'; scene: SceneFile; mode: string; seconds: number | null; numbers: Numbers; hz: number; ticksPerSnapshot: number }
-  | Snapshot
+  /** Everything a client needs to run the same rules. `left`: how many players are not out, for whoever comes back into a match. */
+  | { t: 'start'; scene: SceneFile; mode: string; seconds: number | null; numbers: Numbers; hz: number; ticksPerSnapshot: number; left: number }
+  | SlimSnapshot
   /** Somebody's furniture broke. `yours`: it counts for the receiver, which is told to nobody else. */
   | { t: 'out'; player: number; left: number; yours: boolean }
   | { t: 'over'; places: Place[] }

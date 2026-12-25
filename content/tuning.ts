@@ -389,12 +389,26 @@ function fit(owner: string, all: Everything): Fitted[] {
   return p ? personDials(p, all) : [];
 }
 
+/** The last few contents that numbers were put on, to be read only. A slider asks for the same one dozens of times. */
+const lately = new Map<string, Everything>();
+const MOST_KEPT = 8;
+function tunedToRead(numbers: Numbers): Everything {
+  const key = JSON.stringify(numbers);
+  let all = lately.get(key);
+  if (!all) {
+    all = tuned(numbers, EVERYTHING);
+    if (lately.size >= MOST_KEPT) lately.delete(lately.keys().next().value!);
+    lately.set(key, all);
+  }
+  return all;
+}
+
 const seldom = new Map<string, Set<string>>();
 /** Judged by the files alone, so that nothing changes its place in a form while it is being turned. */
 function rareOnes(owner: string): Set<string> {
   let keys = seldom.get(owner);
   if (!keys) {
-    const dials = fit(owner, tuned({}, EVERYTHING));
+    const dials = fit(owner, tunedToRead({}));
     seldom.set(owner, (keys = new Set(dials.filter((d) => d.rare).map((d) => d.key))));
   }
   return keys;
@@ -403,7 +417,7 @@ function rareOnes(owner: string): Set<string> {
 /** Everything that can be tuned about one owner, with its value under `numbers`. */
 export function dialsOf(owner: string, numbers: Numbers = {}): DialValue[] {
   const rares = rareOnes(owner);
-  return fit(owner, tuned(numbers, EVERYTHING)).map(({ key, group, part, name, unit, about, least, most, step, read, follows }) => ({
+  return fit(owner, tunedToRead(numbers)).map(({ key, group, part, name, unit, about, least, most, step, read, follows }) => ({
     key,
     group,
     ...(part && { part }),

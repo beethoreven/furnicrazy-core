@@ -416,15 +416,22 @@ function walkTo(context: BrainContext, goal: { x: number; y: number; z: number }
 const STUCK = 0.5;
 /** The next bit of the path at a share of its speed. Whoever cannot open doors comes to a stop at one that is shut. */
 function followPath({ world, body, npc }: BrainContext, share: number, opensDoors: boolean): 'walks' | 'there' | 'blocked' {
-  if (npc.path.length === 0) return 'there';
+  if (npc.path.length === 0) {
+    npc.stuck = 0;
+    return 'there';
+  }
   let left = (body.speed * share) / world.hz;
   const { x, y, z } = body;
-  npc.stuck = length(x - npc.wasX, y - npc.wasY) < 0.3 * left ? npc.stuck + 1 : 0;
-  [npc.wasX, npc.wasY] = [x, y];
-  if (npc.stuck > toTicks(world, STUCK)) {
+  // Whoever is pushed back by furniture still moves in every tick, so what counts is how far it has got since a while ago.
+  if (npc.stuck === 0) [npc.wasX, npc.wasY] = [x, y];
+  if (++npc.stuck > toTicks(world, STUCK)) {
+    const got = length(x - npc.wasX, y - npc.wasY);
+    const wanted = left * (npc.stuck - 1);
     npc.stuck = 0;
-    npc.path = [];
-    return 'blocked';
+    if (got < 0.3 * wanted) {
+      npc.path = [];
+      return 'blocked';
+    }
   }
   while (left > 0 && npc.path.length > 0) {
     const [px, py, pz] = npc.path as [number, number, number];

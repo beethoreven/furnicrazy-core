@@ -194,13 +194,13 @@ describe('going beneath furniture', () => {
     const seen = () => viewOf(w, rules, near).bodies.filter((b) => b.kind === 'robot_vacuum');
     expect(isCovered(me, over)).toBe(true);
     expect(seen()).toEqual([]);
-    expect(wholeView(w, rules).bodies.some((b) => b.key === me.id)).toBe(false);
+    expect(wholeView(w).bodies.some((b) => b.key === me.id)).toBe(false);
     // Half of it comes out on the side of the other one.
     me.x = over.x - over.hx;
     const { key: _, ...looks } = seen()[0]!;
     const w2 = worldOf();
     const twin = decoy(w2, 'robot_vacuum', me.x, me.y, { turn: Math.atan2(me.uy, me.ux) });
-    const { key: __, ...same } = told(w2, rules, twin);
+    const { key: __, ...same } = told(w2, twin);
     expect(looks).toEqual(same);
   });
 

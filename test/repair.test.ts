@@ -39,7 +39,7 @@ describe('furniture that is repaired', () => {
 
   it('comes back all over the house, also where it is full', () => {
     const kinds = readyFurniture();
-    const { world, seats } = createMatch(house, endless, kinds, kinds, 7);
+    const { world, seats } = createMatch(house, endless, kinds, kinds, 3);
     const places = Array.from({ length: 30 }, () => {
       const me = world.bodies.find((b) => b.id === seats[1])!;
       me.actor!.safeUntil = 0;

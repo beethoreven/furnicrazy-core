@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classic } from '../content/index.ts';
-import { createMatch, makeActor, makeBody, viewOf, type Body, type Intent, type Slot } from '../src/index.ts';
-import { endlessRules, house, kinds, put, rules, run, worldOf } from './helpers.ts';
+import { createMatch, facingToStep, makeActor, makeBody, panelOf, viewOf, type Body, type Intent, type Slot } from '../src/index.ts';
+import { endlessRules, house, kinds, longHouse, put, rules, run, worldOf } from './helpers.ts';
 
 const slots: (Slot | undefined)[] = ['hide', undefined];
 
@@ -72,6 +72,55 @@ describe('a hidden player and a decoy', () => {
     const mean = positions.reduce((a, b) => a + b, 0) / positions.length;
     expect(mean).toBeGreaterThan(0.42);
     expect(mean).toBeLessThan(0.58);
+  });
+
+  it('stand alike once hidden, whichever keys have led there: facing anywhere, at whole centimetres', () => {
+    const facings: number[] = [];
+    let atWall = 0;
+    for (let n = 0; n < 160; n++) {
+      const w = worldOf();
+      w.random.play = [n, n * 7 + 1, 3, 4];
+      const [mx, my] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]][n % 8]!; // prettier-ignore
+      // Half of them walk until a wall stops them.
+      const me = put(w, kinds[n % kinds.length]!, 6, 5);
+      run(w, n % 16 < 8 ? 1 : 5, () => [[me, { mx: mx!, my: my! }]]);
+      const from = [me.x, me.y] as const;
+      run(w, 2, (_, tick) => [[me, tick === 0 ? { mx: 0, my: 0, press: 'hide' } : { mx: 0, my: 0 }]]);
+      expect(me.actor!.hidden).toBe(true);
+      expect(Math.hypot(me.x - from[0], me.y - from[1])).toBeLessThan(0.31);
+      expect([me.x, me.y].map((v) => Math.round(v * 1e6) % 1e4)).toEqual([0, 0]);
+      facings.push(facingToStep(me.ux, me.uy));
+      if (n % 16 >= 8) atWall++;
+    }
+    expect(atWall).toBe(80);
+    // By chance alone it would be one in 32.
+    expect(facings.filter((f) => f % 32 === 0).length).toBeLessThan(16);
+    for (let quarter = 0; quarter < 4; quarter++) expect(facings.filter((f) => f >> 6 === quarter).length).toBeGreaterThan(20);
+  });
+
+  it('leave a door as it is told to others until it really moves', () => {
+    for (const [open, opening, mx] of [
+      [0, true, -1],
+      [1, false, 1],
+      [0, true, 0],
+      [1, false, 0],
+    ] as const) {
+      const w = worldOf(longHouse);
+      const mover = w.movers[0]!;
+      Object.assign(mover, { open, opening });
+      Object.assign(panelOf(w, mover), { x: mover.homeX + mover.travelX * open, y: mover.homeY + mover.travelY * open });
+      const long = Math.hypot(mover.travelX, mover.travelY);
+      const me = put(w, 'fridge', mover.homeX - mover.travelY / long, mover.homeY + mover.travelX / long);
+      const way = [(mx * mover.travelX) / long, (mx * mover.travelY) / long] as const;
+      const { x, y } = me;
+      run(w, 0.2, () => {
+        Object.assign(me, { x, y });
+        return [[me, { mx: way[0], my: way[1], use: true }]];
+      });
+      // Towards the end that it is at, nothing gives way.
+      if (mx !== 0) expect(mover.open).toBe(open);
+      expect(mover.opening === opening || mover.open !== open).toBe(true);
+    }
   });
 
   it('every picked kind has a decoy twin', () => {

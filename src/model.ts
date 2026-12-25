@@ -42,6 +42,8 @@ export interface RunningAction {
   ticks: number;
   /** Tick in which it was started. */
   began: number;
+  /** Drawn when it was started, from 0 to 1, for whatever is left to chance in it. */
+  luck: number;
   /** Its direction: the one it was started in, unless the phase aims. */
   dx: number;
   dy: number;

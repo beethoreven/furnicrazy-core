@@ -1,4 +1,4 @@
-import { LIMITS, type SceneFile } from '../../src/scene/format.ts';
+import { WHOLE_ROOM, type SceneFile } from '../../src/scene/format.ts';
 import { objectRules } from '../characters.ts';
 
 /** x, y, width, depth; whole centimetres. */
@@ -9,8 +9,6 @@ export interface Room {
   at: Area;
   floor: string;
   tags?: string[];
-  /** No furniture stands here at the start. */
-  bare?: boolean;
   /** Under the sky: walls between it and the rooms of the house look like they do from outside. */
   outdoors?: boolean;
   /** What stands between it and the outside, where that is not a wall of the house: a rail, a hedge. */
@@ -201,49 +199,11 @@ const footprint = ({ at: [x, y], turn, size: [long, deep] }: ReturnType<typeof a
   return [x - w / 2, y - d / 2, w, d];
 };
 
-const CELL = 20;
-/** Furniture keeps this far from walls and things at the start, and this far from the middle of a way. */
-const FROM_WALLS = 12;
+/** Things stand this far from each other, and this far from the middle of a way. */
 const FROM_THINGS = 8;
 const FROM_WAYS = 110;
-const LEAST_ZONE = 110;
-const MOST_ZONES = 4;
 /** Floor for one piece of furniture, square centimetres. */
 const PER_PIECE = 22_000;
-
-/** Large rectangles of free floor, largest first. */
-function freeAreas([x, y, w, d]: Area, taken: Area[]): Area[] {
-  const [left, top] = [x + FROM_WALLS, y + FROM_WALLS];
-  const columns = Math.floor((w - 2 * FROM_WALLS) / CELL);
-  const rows = Math.floor((d - 2 * FROM_WALLS) / CELL);
-  const free = Array.from({ length: rows }, () => Array.from({ length: columns }, () => true));
-  for (const [tx, ty, tw, td] of taken) {
-    const [r0, r1] = [Math.max(0, Math.floor((ty - top) / CELL)), Math.min(rows, Math.ceil((ty + td - top) / CELL))];
-    const [c0, c1] = [Math.max(0, Math.floor((tx - left) / CELL)), Math.min(columns, Math.ceil((tx + tw - left) / CELL))];
-    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) free[r]![c] = false;
-  }
-  const found: Area[] = [];
-  while (found.length < MOST_ZONES) {
-    let best = { size: 0, r: 0, c: 0, rows: 0, columns: 0 };
-    const height = Array.from({ length: columns }, () => 0);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < columns; c++) height[c] = free[r]![c] ? height[c]! + 1 : 0;
-      for (let c = 0; c < columns; c++) {
-        let low = height[c]!;
-        for (let e = c; e < columns && low > 0; e++) {
-          low = Math.min(low, height[e]!);
-          const size = low * (e - c + 1);
-          if (size > best.size && low * CELL >= LEAST_ZONE && (e - c + 1) * CELL >= LEAST_ZONE)
-            best = { size, r: r - low + 1, c, rows: low, columns: e - c + 1 };
-        }
-      }
-    }
-    if (best.size === 0) break;
-    found.push([left + best.c * CELL, top + best.r * CELL, best.columns * CELL, best.rows * CELL]);
-    for (let r = best.r; r < best.r + best.rows; r++) for (let c = best.c; c < best.c + best.columns; c++) free[r]![c] = false;
-  }
-  return found;
-}
 
 /** Builds the scene file of a plan. Mistakes in a plan are found right here, by name. */
 export function build(plan: Plan): SceneFile {
@@ -418,15 +378,10 @@ export function build(plan: Plan): SceneFile {
     file.stairs.push({ id: `stairs_${i + 1}`, area: at, climb, from, to, steps, look: 'steps' });
   });
 
-  // The largest one of every room, then as many of the others as a scene may have.
-  const zones = plan.storeys.flatMap((storey) =>
-    Object.entries(storey.rooms)
-      .filter(([, room]) => !room.bare)
-      .flatMap(([id, room]) => freeAreas(room.at, taken.get(storey.id)!).map((area, i) => ({ id, area, place: i, size: area[2] * area[3] }))),
-  );
-  const chosen = zones.toSorted((a, b) => Math.min(a.place, 1) - Math.min(b.place, 1) || b.size - a.size).slice(0, LIMITS.zones - file.zones.length);
-  for (const { id, area, place, size } of zones.filter((z) => chosen.includes(z)))
-    file.zones.push({ id: `z_${id}_${place + 1}`, surface: id, area, max: Math.max(1, Math.round(size / PER_PIECE)) });
+  for (const { rooms } of plan.storeys) {
+    for (const [id, { at }] of Object.entries(rooms))
+      file.zones.push({ id: `z_${id}`, surface: id, area: at, max: Math.min(50, Math.max(1, Math.round((at[2] * at[3]) / PER_PIECE))), tags: [WHOLE_ROOM] });
+  }
   if (mistakes.length > 0) throw new Error([`${plan.id}:`, ...mistakes].join('\n  '));
   return file;
 }

@@ -48,6 +48,26 @@ describe('babies', () => {
   });
 });
 
+describe('a dog that furniture is in the way of', () => {
+  it('goes on to something else instead of walking on the spot', () => {
+    const pets = endlessRules(modeById('pets'));
+    const w = worldOf();
+    const dog = makeBody(pets.kinds[breeds[0]!.id]!, 500, 3, 5, 0, 'floor', [1, 0], null);
+    dog.npc = makeNpc(w, dog, { state: 'stroll', path: [9, 5, 0] });
+    w.bodies.push(dog);
+    for (const y of [3.4, 4.2, 5, 5.8, 6.6]) decoy(w, 'sofa', 5, y);
+    run(w, 6, undefined, pets);
+    expect(dog.x).toBeLessThan(5);
+    let still = 0;
+    for (let i = 0; i < 20 && dog.npc!.state === 'stroll'; i++) {
+      const { x, y } = dog;
+      run(w, 0.5, undefined, pets);
+      if (dog.npc!.state === 'stroll' && Math.hypot(dog.x - x, dog.y - y) < 0.1) still++;
+    }
+    expect(still).toBeLessThan(3);
+  });
+});
+
 describe('the adult', () => {
   it('comes through the front door and breaks whoever touched a baby', () => {
     const w = worldOf(house);

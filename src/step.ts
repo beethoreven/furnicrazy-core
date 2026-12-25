@@ -2,7 +2,7 @@ import { advanceAction, currentPhase, forceAction, interrupt, isSafe, letGo, rev
 import { continueFall, moveUnderOwnPower } from './ground.ts';
 import { clamp, length } from './math.ts';
 import type { Body, Damage, Intent, World } from './model.ts';
-import { canSlide, chooseWay, reachableMover } from './movers.ts';
+import { canSlide, reachableMover, wayOf } from './movers.ts';
 import { isUnder, pushBodies } from './push.ts';
 import { makeBody } from './match.ts';
 import { admitPeople, movePeople, noticeTouches } from './people.ts';
@@ -74,9 +74,10 @@ function pull(world: World, rules: Rules, body: Body, intent: Intent | undefined
   const pulled = actor.action?.target;
   if (!mover || !intent || (pulled && pulled !== mover.id)) return letGo(rules, body);
   if (actor.action && !pulled) return;
-  chooseWay(mover, intent.mx, intent.my, isNew);
-  if (!canSlide(mover)) letGo(rules, body);
-  else if (!pulled) startAction(world, rules, body, mover.action, mover.id);
+  const opening = wayOf(mover, intent.mx, intent.my, isNew);
+  if (!canSlide(mover, opening)) return letGo(rules, body);
+  // Everybody in sight of the door is told which way it goes, so that changes only once somebody really pulls.
+  if (pulled || startAction(world, rules, body, mover.action, mover.id)) mover.opening = opening;
 }
 
 function wish(world: World, rules: Rules, body: Body, intent: Intent | undefined): [number, number] {

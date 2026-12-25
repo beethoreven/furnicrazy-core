@@ -1,4 +1,4 @@
-import { isSafe, toTicks } from './actions.ts';
+import { isSafe } from './actions.ts';
 import { FACING_STEPS, facingToStep, toCentimetre } from './math.ts';
 import type { Body, Debris, Thrown, World } from './model.ts';
 import { panelOf, shutPanel } from './movers.ts';
@@ -19,12 +19,15 @@ export interface SeenBody {
   z: number;
   /** 0-255 */
   facing: number;
-  /** Seconds since it was last struck by an attack; absent after a moment. */
+  /** Tick in which it was last struck by an attack; absent after a moment. */
   struck?: number;
   /** Present only while nothing can hurt it, just after it has been repaired. */
   safe?: true;
-  /** Present only while revealed, and always for people, whose action is what they are busy with and for how many seconds. */
-  alive?: { since: number; moving: boolean; action?: { id: string; phase: number; progress: number } };
+  /**
+   * Present only while revealed, and always for people, whose action is what they are busy with. `since` and `from` are the
+   * ticks in which it came alive and in which the phase began: told like this, nothing changes while somebody only waits.
+   */
+  alive?: { since: number; moving: boolean; action?: { id: string; phase: number; from: number } };
 }
 export interface View {
   tick: number;
@@ -42,7 +45,7 @@ const STRUCK_SECONDS = 0.5;
 /** An outline differs this much from the body at most, metres. */
 const ROUNDING = 0.05;
 
-export function describe(world: World, rules: Rules, body: Body): SeenBody {
+export function describe(world: World, body: Body): SeenBody {
   const seen: SeenBody = {
     key: body.id,
     kind: body.kind,
@@ -51,24 +54,23 @@ export function describe(world: World, rules: Rules, body: Body): SeenBody {
     z: toCentimetre(body.z),
     facing: facingToStep(body.ux, body.uy),
   };
-  const struck = (world.tick - body.hitTick) / world.hz;
-  if (struck < STRUCK_SECONDS) seen.struck = struck;
+  if (world.tick - body.hitTick < STRUCK_SECONDS * world.hz) seen.struck = body.hitTick;
   if (body.npc) {
     const { state, since } = body.npc;
     seen.alive = {
-      since: world.tick / world.hz,
+      since: 0,
       moving: body.travelX !== 0 || body.travelY !== 0,
-      action: { id: `${body.kind}.${state}`, phase: 0, progress: (world.tick - since) / world.hz },
+      action: { id: `${body.kind}.${state}`, phase: 0, from: since },
     };
     return seen;
   }
   const actor = body.actor;
   if (isSafe(world, body)) seen.safe = true;
   if (!actor || actor.hidden) return seen;
-  seen.alive = { since: (world.tick - actor.revealedTick) / world.hz, moving: body.travelX !== 0 || body.travelY !== 0 };
+  seen.alive = { since: actor.revealedTick, moving: body.travelX !== 0 || body.travelY !== 0 };
   if (actor.action) {
     const { id, phase, ticks } = actor.action;
-    seen.alive.action = { id, phase, progress: ticks / toTicks(world, rules.actions[id]!.phases[phase]!.seconds) };
+    seen.alive.action = { id, phase, from: world.tick - ticks };
   }
   return seen;
 }
@@ -124,7 +126,7 @@ export function viewOf(world: World, rules: Rules, viewer: Body): View {
   return {
     tick: world.tick,
     eye,
-    bodies: visible.map((o) => describe(world, rules, o.body)).sort(byLooks),
+    bodies: visible.map((o) => describe(world, o.body)).sort(byLooks),
     thrown: world.thrown
       .filter((t) => here(t.z) && canSee(eye, range, outlineOfThrown(t), blockers))
       .map(describeThrown)
@@ -138,7 +140,7 @@ export function viewOf(world: World, rules: Rules, viewer: Body): View {
 }
 
 /** Everything in the house as somebody sees it who is out: from above, but still without knowing who is who. */
-export function wholeView(world: World, rules: Rules): Pick<View, 'bodies' | 'thrown'> {
+export function wholeView(world: World): Pick<View, 'bodies' | 'thrown'> {
   const open = world.bodies.filter((b) => !world.bodies.some((cover) => cover !== b && isCovered(b, cover)));
-  return { bodies: open.map((b) => describe(world, rules, b)), thrown: world.thrown.map(describeThrown) };
+  return { bodies: open.map((b) => describe(world, b)), thrown: world.thrown.map(describeThrown) };
 }

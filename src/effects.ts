@@ -6,6 +6,7 @@ import { slide } from './movers.ts';
 import { solidsAround } from './near.ts';
 import { isUnder } from './push.ts';
 import { effect, ending, type EffectContext } from './rules.ts';
+import { settleAskew } from './settle.ts';
 import { contact, distanceTo, type Placed } from './shapes.ts';
 
 const area = z.discriminatedUnion('kind', [
@@ -172,7 +173,8 @@ export const selfSettle = effect({
 export const selfHide = effect({
   name: 'self.hide',
   params: z.strictObject({}),
-  run({ body, world }) {
+  run({ body, world, action }) {
+    settleAskew(world, body, action.luck);
     body.actor!.hidden = true;
     body.actor!.hiddenTick = world.tick;
   },

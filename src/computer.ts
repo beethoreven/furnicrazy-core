@@ -4,7 +4,7 @@ import type { Body, Intent, World } from './model.ts';
 import { reachableMover, shutPanel } from './movers.ts';
 import { findPath, prepareWays } from './paths.ts';
 import { fitsBeneath } from './push.ts';
-import { nextRandom, seedRandom, type RandomState } from './random.ts';
+import { nextRandom, randomFor, type RandomState, type Seed } from './random.ts';
 import type { Rules } from './rules.ts';
 import { distanceTo } from './shapes.ts';
 import { storeyOf } from './storeys.ts';
@@ -104,8 +104,8 @@ export class Computer {
   private life: number | null = null;
   private pulls: { door: string; since: number; open: number } | null = null;
 
-  constructor(seed: number, temper = USUAL) {
-    this.random = seedRandom(seed, 'computer');
+  constructor(seed: Seed, temper = USUAL) {
+    this.random = randomFor(seed, 'computer');
     this.temper = temper;
     this.reaction = this.between(REACTION);
     // Not all of them look around in the same tick.

@@ -10,7 +10,7 @@ const GRAVITY = 9.8;
 /** Above this, a body could pass through another between two ticks. */
 export const TOP_SPEED = 10;
 
-function solidsNear(world: World, body: Body, reach: number) {
+export function solidsNear(world: World, body: Body, reach: number) {
   const radius = outerRadius(body) + reach;
   return solidsAround(world, body.x, body.y, radius).filter((s) => s.blocksMove && isAround(s, body.x, body.y, radius));
 }

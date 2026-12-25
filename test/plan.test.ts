@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { build, type Plan } from '../content/scenes/plan.ts';
-import { sceneSchema } from '../src/index.ts';
-import { scene } from './helpers.ts';
+import { contact, createMatch, sceneSchema } from '../src/index.ts';
+import { kinds, rules, scene } from './helpers.ts';
 
 /** Two rooms beside each other, the smaller one to the east. */
 const plan = (more: Partial<Plan['storeys'][number]> = {}, others: Partial<Plan> = {}): Plan => ({
@@ -40,10 +40,11 @@ describe('a house told by its rooms', () => {
 
   it('lets furniture start on free floor only', () => {
     const house = scene(build(plan({ things: [{ is: 'counter', in: 'large', by: ['north', 300] }] })));
-    expect(house.zones.length).toBeGreaterThan(2);
     const counter = house.solids.find((s) => s.id.startsWith('counter'))!;
-    for (const { area } of house.zones)
-      expect(area[1] >= counter.y + counter.hy || area[0] >= counter.x + counter.hx || area[2] <= counter.x - counter.hx).toBe(true);
+    for (let seed = 0; seed < 40; seed++) {
+      const { world } = createMatch(house, rules, ['pouf', 'sofa', 'fridge'], kinds, seed);
+      for (const b of world.bodies) expect(contact(b, counter), `seed ${seed}`).toBeNull();
+    }
   });
 
   it('ends a wall below the head of a stair, so that nobody runs into its top', () => {

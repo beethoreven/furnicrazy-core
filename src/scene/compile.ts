@@ -1,7 +1,7 @@
 import type { Mover, Solid } from '../model.ts';
 import { ContentError } from '../rules.ts';
 import { storeyOf } from '../storeys.ts';
-import { LIMITS, sceneSchema, type SceneData, type SceneObject } from './format.ts';
+import { LIMITS, sceneSchema, WHOLE_ROOM, type SceneData, type SceneObject } from './format.ts';
 
 /** x0, y0, x1, y1 in metres. */
 export type Rect = [number, number, number, number];
@@ -18,6 +18,8 @@ export interface Zone {
   area: Rect;
   top: number;
   max: number;
+  /** All of a room, with whatever stands in it, instead of a piece of free floor. */
+  wholeRoom: boolean;
   tags: string[];
 }
 /** What the rules and the drawing both read, so they cannot disagree about where anything is. */
@@ -140,11 +142,15 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
       issues.push(`zones.${zone.id}: must lie on surface "${zone.surface}"`);
       continue;
     }
-    const inTheWay = scene.solids.find(
-      (s) => s.top > surface.top + 1e-9 && s.bottom < surface.top + 1 && overlapping(area, rectOf(s)) && !data.stairs.some((k) => s.id.startsWith(`${k.id}.`)),
-    );
+    const wholeRoom = zone.tags.includes(WHOLE_ROOM);
+    const inTheWay =
+      !wholeRoom &&
+      scene.solids.find(
+        (s) =>
+          s.top > surface.top + 1e-9 && s.bottom < surface.top + 1 && overlapping(area, rectOf(s)) && !data.stairs.some((k) => s.id.startsWith(`${k.id}.`)),
+      );
     if (inTheWay) issues.push(`zones.${zone.id}: overlaps "${inTheWay.id}"`);
-    scene.zones.push({ id: zone.id, surface: zone.surface, area, top: surface.top, max: zone.max, tags: zone.tags });
+    scene.zones.push({ id: zone.id, surface: zone.surface, area, top: surface.top, max: zone.max, wholeRoom, tags: zone.tags });
   }
   for (const e of data.entrances) scene.entrances.push({ id: e.id, x: e.at[0] / 100, y: e.at[1] / 100, z: storeys[0]!, tags: e.tags });
   if (issues.length > 0) throw new ContentError(issues);

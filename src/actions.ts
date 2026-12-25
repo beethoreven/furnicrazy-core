@@ -1,4 +1,5 @@
 import type { Body, Phase, World } from './model.ts';
+import { nextRandom } from './random.ts';
 import type { Rules } from './rules.ts';
 
 export const toTicks = (world: World, seconds: number) => Math.max(1, Math.round(seconds * world.hz));
@@ -26,7 +27,7 @@ export function startAction(world: World, rules: Rules, body: Body, id: string, 
   const { attack, skill } = rules.kinds[body.kind]!.slots;
   if (isSafe(world, body) && (id === attack || id === skill)) return false;
   if (def.reveals) reveal(world, body);
-  actor.action = { id, phase: 0, ticks: 0, began: world.tick, dx: body.ux, dy: body.uy, target, hits: {} };
+  actor.action = { id, phase: 0, ticks: 0, began: world.tick, luck: nextRandom(world.random.play!), dx: body.ux, dy: body.uy, target, hits: {} };
   return true;
 }
 
