@@ -73,20 +73,6 @@ export const sharedClips: Record<string, Clip> = {
       },
     ],
   },
-  thud: {
-    clock: 'time',
-    tracks: [
-      {
-        on: 'root',
-        ch: 'squash',
-        keys: [
-          [0, -0.3],
-          [0.12, 0.12, 'inOut'],
-          [0.26, 0, 'inOut'],
-        ],
-      },
-    ],
-  },
   breathe: { clock: 'time', tracks: [{ on: 'root', ch: 'squash', wave: { amp: 0.02, per: 1.6 } }] },
   hop: {
     clock: 'stride',
@@ -144,10 +130,8 @@ export const sharedClips: Record<string, Clip> = {
 export const sharedMotions: Record<string, MotionRef> = {
   reveal: { clip: 'tell-pop' },
   idle: { clip: 'breathe' },
-  rehide: { clip: 'drowsy' },
+  hide: { clip: 'drowsy' },
   hit: { clip: 'jolt' },
-  land: { clip: 'thud' },
-  stunned: { clip: 'dizzy', mark: 'stars' },
   dizzy: { clip: 'dizzy', mark: 'stars' },
 };
 

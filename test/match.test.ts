@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { extras, houses, modeWith } from '../content/index.ts';
-import { contact, createMatch, floorOf, nextRandom, seedRandom, solidsNear, step, type Intent, type Slot, type World } from '../src/index.ts';
-import { endlessRules, house, kinds, longHouse, room, rules, scene } from './helpers.ts';
+import { extras, modeWith } from '../content/index.ts';
+import { contact, createMatch, floorOf, nextRandom, seedRandom, step, type Intent, type Slot, type World } from '../src/index.ts';
+import { endlessRules, house, kinds, longHouse, room, rules } from './helpers.ts';
 
 /** Presses keys at random, more or less like somebody who has never played. */
 function randomPlay(world: World, seats: number[]) {
@@ -64,39 +64,15 @@ describe('whole matches', () => {
     expect(new Set(world.bodies.map((b) => b.id)).size).toBe(world.bodies.length);
   });
 
-  it('leave room to walk between any two pieces, or next to none', () => {
-    let close = 0;
+  it('leave room to walk between any two pieces', () => {
     for (let seed = 0; seed < 30; seed++) {
       const { world } = createMatch(longHouse, rules, ['pouf', 'sofa', 'fridge', 'vacuum'], kinds, seed);
       expect(world.bodies.length).toBe(4 + Math.round(1.5 * rules.mode.decoys));
       for (const a of world.bodies) {
         const near = world.bodies.filter((b) => b.id > a.id && Math.abs(a.z - b.z) < 0.5 && contact({ ...a, r: 0.85 }, b));
-        close += near.length;
-        for (const b of near) expect(contact(a, b), `seed ${seed}`).toBeNull();
+        expect(near, `seed ${seed}`).toEqual([]);
       }
     }
-    expect(close / 30).toBeGreaterThan(0.5);
-    expect(close / 30).toBeLessThan(5);
-  });
-
-  it('begin with furniture everywhere: at walls, in ways, and close to each other', () => {
-    let [pieces, atWall, inWay] = [0, 0, 0];
-    for (const { scene: file } of houses) {
-      const here = scene(file);
-      const { world } = createMatch(here, rules, eight, kinds, 3);
-      for (const b of world.bodies) {
-        pieces++;
-        const grown = { ...b, hx: b.hx + 0.012, hy: b.hy + 0.012 };
-        if (solidsNear(world, b, 1).some((s) => s.top > b.z + 0.01 && s.bottom < b.z + b.height && contact(grown, s))) atWall++;
-        const isInside = here.surfaces.some(({ top, area: [x0, y0, x1, y1] }) => Math.abs(top - b.z) < 0.01 && b.x > x0 + 1.1 && b.x < x1 - 1.1 && b.y > y0 + 1.1 && b.y < y1 - 1.1); // prettier-ignore
-        if (!isInside) inWay++;
-        if (b.z < 1) for (const { x, y } of here.entrances) expect(Math.hypot(b.x - x, b.y - y), file.id).toBeGreaterThan(1.2);
-      }
-    }
-    // About a third of all people who hide do so right at a wall, whichever way they walk.
-    expect(atWall / pieces).toBeGreaterThan(0.25);
-    expect(atWall / pieces).toBeLessThan(0.5);
-    expect(inWay / pieces).toBeGreaterThan(0.4);
   });
 
   it('say who is who by a draw of its own: the same house, other seats', () => {

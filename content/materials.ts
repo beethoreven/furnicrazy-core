@@ -41,7 +41,6 @@ export const allWallLooks: WallLook[] = [
   { id: 'dark_wall', name: '深色木牆', top: '#b98b69', side: '#8d6348' },
   { id: 'brick', name: '紅磚牆', top: '#eab69c', side: '#cf8468' },
   { id: 'stone_wall', name: '石牆', top: '#dcdcd4', side: '#aeb0a8' },
-  { id: 'blue_wall', name: '藍牆', top: '#eaf2f5', side: '#a9c6d4' },
   { id: 'green_wall', name: '綠牆', top: '#edf3e6', side: '#b3cba6' },
   { id: 'rail', name: '欄杆', top: '#f4e3c8', side: '#c9a273' },
   { id: 'hedge_wall', name: '樹籬', top: '#8fbf72', side: '#5f9150' },

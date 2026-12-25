@@ -3,9 +3,6 @@ import { z } from 'zod';
 /** Scene files may come from players, so everything is bounded and unknown fields are refused. Lengths are whole centimetres. */
 export const LIMITS = { bytes: 131_072, size: 4000, height: 600, surfaces: 64, walls: 128, objects: 300, stairs: 32, zones: 64 };
 
-/** Tag of a zone that is all of a room: furniture finds its own places between whatever stands there. */
-export const WHOLE_ROOM = 'whole_room';
-
 const between = (low: number, high: number) => z.number().int().min(low).max(high);
 const id = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
 const surfaceRef = z.string().regex(/^[a-z][a-z0-9_]{0,31}(\.top)?$/);

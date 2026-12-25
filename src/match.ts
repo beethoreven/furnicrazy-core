@@ -1,6 +1,6 @@
 import { separate, supportAt } from './ground.ts';
 import { FACING_STEPS, stepToFacing, toCentimetre } from './math.ts';
-import type { Actor, Body, Kind, Solid, World } from './model.ts';
+import type { Actor, Body, Kind, World } from './model.ts';
 import { solidsAround } from './near.ts';
 import { nextRandom, randomFor, type RandomState, type Seed } from './random.ts';
 import { ContentError, type Rules } from './rules.ts';
@@ -8,7 +8,7 @@ import { prepareWays } from './paths.ts';
 import { makeNpc, nextBodyId } from './people.ts';
 import type { Rect, Scene, Zone } from './scene/compile.ts';
 import { sameStorey } from './storeys.ts';
-import { contact, extent, outerRadius, type Placed } from './shapes.ts';
+import { contact, outerRadius, type Placed } from './shapes.ts';
 
 export const TICKS_PER_SECOND = 30;
 /** Free space around furniture at the start, metres: enough to walk through between any two. */
@@ -18,20 +18,6 @@ const TIGHT = 0.12;
 const SPACES = [ROOMY, 0.6, 0.3, TIGHT];
 /** With so many pieces left out at a time, a large house with little room to stand in is not tried again and again. */
 const FEWER = 0.8;
-/**
- * Shares of the pieces that are moved right up to a wall or a thing, and that stand close to another piece. People end up
- * in both places all the time, so if furniture never began there, that is how they would be found.
- */
-const AGAINST = 0.38;
-const BESIDE = 0.17;
-/** How close that is, metres. */
-const CLOSE = 0.4;
-/** Furthest way to a wall, metres. */
-const TO_WALL = 5;
-/** In a passage, at least this much stays free beside a piece, metres: the widest furniture gets through. */
-const PASSAGE = 1;
-/** Kept free around the front door, metres. */
-const FROM_ENTRANCE = 1.2;
 /**
  * How much may be compared in search of places before a house counts as too complicated. Houses of players come with
  * whatever walls they like, and nothing else gets done while a place is looked for. Every house of the game needs less than
@@ -47,7 +33,7 @@ interface Effort {
 const MOST_PIECES = 110;
 const MOST_PEOPLE = 16;
 /** What places are looked for in: a house, or a match that is being played in one. */
-type Ground = Pick<Scene, 'zones' | 'clear'> & { entrances: { x: number; y: number; z: number }[] };
+type Ground = Pick<Scene, 'zones' | 'clear'>;
 const LONG_AGO = -1e9;
 
 const areaShape = (r: Rect): Placed => ({ x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, ux: 1, uy: 0, hx: (r[2] - r[0]) / 2, hy: (r[3] - r[1]) / 2, r: 0 });
@@ -177,7 +163,7 @@ function placeAll(world: World, scene: Scene, rules: Rules, needed: string[], mo
   const full = new Set<string>();
   for (const id of list) {
     // Where one of a kind finds no place, the next one hardly will.
-    const body = full.has(id) ? null : placeOne(world, scene, rules.kinds[id]!, used, random, space, effort);
+    const body = full.has(id) ? null : findPlace(world, scene, rules.kinds[id]!, world.bodies.length + 1, used, random, space, effort);
     if (body) world.bodies.push(body);
     else {
       full.add(id);
@@ -188,68 +174,7 @@ function placeAll(world: World, scene: Scene, rules: Rules, needed: string[], mo
   return true;
 }
 
-function placeOne(world: World, scene: Scene, kind: Kind, used: Map<string, number>, random: RandomState, space: number, effort: Effort): Body | null {
-  const id = world.bodies.length + 1;
-  const way = nextRandom(random);
-  if (way < BESIDE) {
-    const body = placeBeside(world, scene, kind, id, used, random, space, effort);
-    if (body) return body;
-  }
-  const body = findPlace(world, scene, kind, id, used, random, space, effort);
-  if (body && way >= BESIDE && way < BESIDE + AGAINST) moveToWall(world, scene, body, random, space, effort);
-  return body;
-}
-
-/** Somewhere close to a piece that is there already. */
-function placeBeside(world: World, scene: Scene, kind: Kind, id: number, used: Map<string, number>, random: RandomState, space: number, effort: Effort) {
-  for (let attempt = 0; attempt < 40 && world.bodies.length > 0; attempt++) {
-    const other = world.bodies[Math.floor(nextRandom(random) * world.bodies.length)]!;
-    const [wx, wy] = anyFacing(random);
-    const body = makeBody(kind, id, 0, 0, other.z, '', anyFacing(random), null);
-    const away = extent(other, wx, wy) + extent(body, wx, wy) + nextRandom(random) * CLOSE;
-    body.x = toCentimetre(other.x + wx * away);
-    body.y = toCentimetre(other.y + wy * away);
-    const zone = zoneAt(scene.zones, body);
-    if (!zone || (used.get(zone.id) ?? 0) >= zone.max || !fits(world, scene, body, zone, space, effort, other)) continue;
-    used.set(zone.id, (used.get(zone.id) ?? 0) + 1);
-    return body;
-  }
-  return null;
-}
-
-/** Moves a piece any way until something fixed is in its way. It stays where it is if anything else always comes first. */
-function moveToWall(world: World, scene: Scene, body: Body, random: RandomState, space: number, effort: Effort) {
-  for (let attempt = 0; attempt < 5; attempt++) if (moveAgainst(world, scene, body, anyFacing(random), space, effort)) return;
-}
-function moveAgainst(world: World, scene: Scene, body: Body, [wx, wy]: [number, number], space: number, effort: Effort): boolean {
-  const zone = zoneAt(scene.zones, body)!;
-  const at = (far: number): Body => ({ ...body, x: toCentimetre(body.x + wx * far), y: toCentimetre(body.y + wy * far) });
-  let there: Body | null = null;
-  let far = 0;
-  // First in large steps, then to the centimetre.
-  for (const step of [0.1, 0.01]) {
-    while (far + step <= TO_WALL) {
-      const next = at(far + step);
-      if (!fits(world, scene, next, zone, space, effort)) break;
-      there = next;
-      far += step;
-    }
-  }
-  if (!there || !isStopped(world, at(far + 0.02))) return false;
-  Object.assign(body, { x: there.x, y: there.y, support: there.support });
-  return true;
-}
-
 const anyFacing = (random: RandomState) => stepToFacing(Math.floor(nextRandom(random) * FACING_STEPS));
-const zoneAt = (zones: Zone[], { x, y, z }: Body) =>
-  zones.find(({ area: [x0, y0, x1, y1], top }) => Math.abs(top - z) < 1e-6 && x >= x0 && x <= x1 && y >= y0 && y <= y1);
-/** Whether something fixed is where the body is. */
-function isStopped(world: World, body: Body) {
-  const moved = { ...body };
-  separate(moved, solidsAround(world, body.x, body.y, outerRadius(body) + 0.1));
-  return Math.abs(moved.x - body.x) + Math.abs(moved.y - body.y) > 1e-9;
-}
-
 /** People who are in the house from the start. They cannot climb down from furniture, so they start on a floor. */
 function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState) {
   const zones = whole.zones.filter((z) => world.storeys.some((floor) => Math.abs(z.top - floor) < 1e-6));
@@ -317,18 +242,15 @@ export function findPlace(
   return null;
 }
 
-/** `beside`: the piece that it may stand as close to as it likes. */
-function fits(world: World, scene: Ground, body: Body, zone: Zone, space: number, effort: Effort, beside?: Body) {
+function fits(world: World, scene: Ground, body: Body, zone: Zone, space: number, effort: Effort) {
   const ex = body.hx * Math.abs(body.ux) + body.hy * Math.abs(body.uy);
   const ey = body.hx * Math.abs(body.uy) + body.hy * Math.abs(body.ux);
   const [x0, y0, x1, y1] = zone.area;
-  // In a whole room the walls say where it ends, and in a way out of it only the middle has to be inside.
-  const [mx, my] = zone.wholeRoom ? [0, 0] : [ex, ey];
-  if (body.x - mx < x0 || body.x + mx > x1 || body.y - my < y0 || body.y + my > y1) return false;
+  if (body.x - ex < x0 || body.x + ex > x1 || body.y - ey < y0 || body.y + ey > y1) return false;
   if (scene.clear.some((c) => Math.abs(c.z - body.z) < 0.5 && contact(areaShape(c.area), body))) return false;
   effort.left -= LEAST_WORK + world.bodies.length;
-  if (world.bodies.some((other) => sameStorey(world, other.z, body.z) && contact({ ...body, r: other === beside ? 0 : space }, other))) return false;
-  const solids = solidsAround(world, body.x, body.y, outerRadius(body) + PASSAGE);
+  if (world.bodies.some((other) => sameStorey(world, other.z, body.z) && contact({ ...body, r: space }, other))) return false;
+  const solids = solidsAround(world, body.x, body.y, outerRadius(body) + 0.1);
   // How long it takes to find out what blocks the way grows with the square of how much there is.
   effort.left -= solids.length ** 2;
   if (effort.left <= 0) return false;
@@ -337,21 +259,6 @@ function fits(world: World, scene: Ground, body: Body, zone: Zone, space: number
   if (Math.abs(trial.x - body.x) + Math.abs(trial.y - body.y) > 1e-9) return false;
   const under = supportAt(body, body.x, body.y, solids);
   if (!under || Math.abs(under.top - zone.top) > 1e-6) return false;
-  if (zone.wholeRoom && !leavesWay(scene, body, solids, ex, ey)) return false;
   body.support = under.id;
   return true;
-}
-
-/** Whether others still get past it, on one side at least, however narrow the place is, and the front door stays free. */
-function leavesWay(scene: Ground, body: Body, solids: Solid[], ex: number, ey: number) {
-  if (scene.entrances.some((e) => Math.abs(e.z - body.z) < 0.5 && contact({ x: e.x, y: e.y, ux: 1, uy: 0, hx: 0, hy: 0, r: FROM_ENTRANCE }, body)))
-    return false;
-  const walls = solids.filter((s) => s.blocksMove && s.top > body.z + body.stepUp && s.bottom < body.z + body.height);
-  const isFree = (x: number, y: number, hx: number, hy: number) => !walls.some((s) => contact({ x, y, ux: 1, uy: 0, hx, hy, r: 0 }, s));
-  const half = PASSAGE / 2;
-  const [alongX, alongY] = [ex + half, ey + half];
-  return (
-    (isFree(body.x - alongX, body.y, half, ey) || isFree(body.x + alongX, body.y, half, ey)) &&
-    (isFree(body.x, body.y - alongY, ex, half) || isFree(body.x, body.y + alongY, ex, half))
-  );
 }

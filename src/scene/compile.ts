@@ -1,7 +1,7 @@
 import type { Mover, Solid } from '../model.ts';
 import { ContentError } from '../rules.ts';
 import { storeyOf } from '../storeys.ts';
-import { LIMITS, sceneSchema, WHOLE_ROOM, type SceneData, type SceneObject } from './format.ts';
+import { LIMITS, sceneSchema, type SceneData, type SceneObject } from './format.ts';
 
 /** x0, y0, x1, y1 in metres. */
 export type Rect = [number, number, number, number];
@@ -18,8 +18,6 @@ export interface Zone {
   area: Rect;
   top: number;
   max: number;
-  /** All of a room, with whatever stands in it, instead of a piece of free floor. */
-  wholeRoom: boolean;
   tags: string[];
 }
 /** What the rules and the drawing both read, so they cannot disagree about where anything is. */
@@ -43,7 +41,7 @@ export interface Scene {
 }
 
 /** The highest step a stair may have, metres. Furniture that steps lower than this cannot use every stair. */
-export const HIGHEST_STEP = 0.25;
+const HIGHEST_STEP = 0.25;
 const CLEARANCE_AT_STAIRS = 1.1;
 const CLEARANCE_AT_DOORS = 0.7;
 /** How thick the floor of an upper storey is, metres. */
@@ -56,7 +54,7 @@ const LEAST_STOREY = 240;
 const toRect = ([x, y, w, d]: readonly [number, number, number, number]): Rect => [x / 100, y / 100, (x + w) / 100, (y + d) / 100];
 const within = (a: Rect, b: Rect) => a[0] >= b[0] - 1e-9 && a[1] >= b[1] - 1e-9 && a[2] <= b[2] + 1e-9 && a[3] <= b[3] + 1e-9;
 const overlapping = (a: Rect, b: Rect) => a[0] < b[2] - 1e-9 && a[2] > b[0] + 1e-9 && a[1] < b[3] - 1e-9 && a[3] > b[1] + 1e-9;
-export const rectOf = (s: Solid): Rect => [s.x - s.hx, s.y - s.hy, s.x + s.hx, s.y + s.hy];
+const rectOf = (s: Solid): Rect => [s.x - s.hx, s.y - s.hy, s.x + s.hx, s.y + s.hy];
 
 function block(id: string, r: Rect, bottom: number, top: number, more: Partial<Solid> = {}): Solid {
   return {
@@ -142,15 +140,11 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
       issues.push(`zones.${zone.id}: must lie on surface "${zone.surface}"`);
       continue;
     }
-    const wholeRoom = zone.tags.includes(WHOLE_ROOM);
-    const inTheWay =
-      !wholeRoom &&
-      scene.solids.find(
-        (s) =>
-          s.top > surface.top + 1e-9 && s.bottom < surface.top + 1 && overlapping(area, rectOf(s)) && !data.stairs.some((k) => s.id.startsWith(`${k.id}.`)),
-      );
+    const inTheWay = scene.solids.find(
+      (s) => s.top > surface.top + 1e-9 && s.bottom < surface.top + 1 && overlapping(area, rectOf(s)) && !data.stairs.some((k) => s.id.startsWith(`${k.id}.`)),
+    );
     if (inTheWay) issues.push(`zones.${zone.id}: overlaps "${inTheWay.id}"`);
-    scene.zones.push({ id: zone.id, surface: zone.surface, area, top: surface.top, max: zone.max, wholeRoom, tags: zone.tags });
+    scene.zones.push({ id: zone.id, surface: zone.surface, area, top: surface.top, max: zone.max, tags: zone.tags });
   }
   for (const e of data.entrances) scene.entrances.push({ id: e.id, x: e.at[0] / 100, y: e.at[1] / 100, z: storeys[0]!, tags: e.tags });
   if (issues.length > 0) throw new ContentError(issues);

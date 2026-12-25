@@ -446,7 +446,7 @@ const file = z.strictObject({
   name: z.string().min(1).max(40),
   numbers: z.record(z.string().max(32), z.record(z.string().max(64), z.number())),
 });
-export const TUNING_BYTES = 65_536;
+const TUNING_BYTES = 65_536;
 
 const UNKNOWN = 'unknown number';
 /** Every number that is unknown or not allowed. */
@@ -471,7 +471,7 @@ function wrongNumbers(numbers: Numbers): { owner: string; key: string; problem: 
   return wrong;
 }
 /** Nothing moves faster than the rules allow, not even at the end of a dash that gets faster and faster. */
-export const farthestDash = (seconds: number, rush = 0) => Math.floor((TOP_SPEED / (1 + rush)) * played(seconds) * 100) / 100;
+const farthestDash = (seconds: number, rush = 0) => Math.floor((TOP_SPEED / (1 + rush)) * played(seconds) * 100) / 100;
 
 /**
  * Numbers that are called something else now: `owner.key` as it was, and the key as it is, or null if the move that it

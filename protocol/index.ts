@@ -8,7 +8,7 @@ export * from './snapshots.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
 export const PROTOCOL = 8;
-export const CORE_VERSION = '0.6.0';
+export const CORE_VERSION = '2.0.0';
 
 export const LIMITS = {
   messageBytes: 4096,

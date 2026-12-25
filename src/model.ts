@@ -42,8 +42,6 @@ export interface RunningAction {
   ticks: number;
   /** Tick in which it was started. */
   began: number;
-  /** Drawn when it was started, from 0 to 1, for whatever is left to chance in it. */
-  luck: number;
   /** Its direction: the one it was started in, unless the phase aims. */
   dx: number;
   dy: number;
@@ -179,7 +177,6 @@ export interface Repair {
 }
 export type WorldEvent =
   | { type: 'hit'; by: number; to: number; damage: number }
-  | { type: 'interrupted'; body: number; action: string; reason: string }
   | { type: 'landed'; body: number; height: number }
   /** A player's furniture and one of the people began to touch. */
   | { type: 'touch'; body: number; npc: number }

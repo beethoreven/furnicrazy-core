@@ -17,7 +17,7 @@ export const threeWings = build({
       floor: 0,
       walls: { outer: 'brick' },
       rooms: {
-        lane_back: { outdoors: true, at: [350, 0, 2500, 320], floor: 'earth', edge: low },
+        lane_back: { outdoors: true, at: [350, 0, 2500, 320], floor: 'earth', edge: low, bare: true },
         lane_west: { outdoors: true, at: [0, 0, 350, 2700], floor: 'earth', edge: low },
         lane_east: { outdoors: true, at: [2850, 0, 350, 2700], floor: 'earth', edge: low },
         kitchen: { at: [350, 320, 600, 700], floor: 'earth', tags: ['kitchen'] },
@@ -25,7 +25,7 @@ export const threeWings = build({
         ancestors: { at: [1350, 320, 500, 700], floor: veranda, tags: ['hall'] },
         second_room: { at: [1850, 320, 400, 700], floor: 'plank_dark', tags: ['bedroom'] },
         granary: { at: [2250, 320, 600, 700], floor: 'earth', tags: ['storage'] },
-        porch: { outdoors: true, at: [950, 1020, 1300, 300], floor: veranda },
+        porch: { outdoors: true, at: [950, 1020, 1300, 300], floor: veranda, bare: true },
         west_north: { at: [350, 1020, 600, 560], floor: 'plank', tags: ['bedroom'] },
         west_middle: { at: [350, 1580, 600, 560], floor: 'plank_dark', tags: ['study'] },
         west_south: { at: [350, 2140, 600, 560], floor: 'bath_tile', tags: ['bath'] },
