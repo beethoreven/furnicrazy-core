@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { houses, makeRules, modeFor, modeWith, readyFurniture, usualSettings } from '../content/index.ts';
 import { Computer, createMatch, standings, step, takeOut, viewOf, type Body, type World } from '../src/index.ts';
-import { endlessRules, hold, house, longHouse, press, put, run, scene, walk, worldOf } from './helpers.ts';
+import { bringBack } from '../src/repair.ts';
+import { decoy, endlessRules, hold, house, longHouse, press, put, room, run, scene, walk, worldOf } from './helpers.ts';
 
 const mode = modeWith(['repairs']);
 const rules = makeRules(mode, {});
@@ -49,6 +50,22 @@ describe('furniture that is repaired', () => {
     });
     const spread = (axis: 'x' | 'y') => Math.max(...places.map((p) => p[axis])) - Math.min(...places.map((p) => p[axis]));
     expect(Math.min(spread('x'), spread('y'))).toBeGreaterThan(4);
+  });
+
+  it('waits until there is room for it, and looks for that only a little in every tick', () => {
+    const w = worldOf(room({ zones: [{ id: 'all', surface: 'floor', area: [100, 100, 110, 110], max: 50 }] }));
+    const me = put(w, 'pouf', 5, 5);
+    const inTheWay = decoy(w, 'fridge', 1.55, 1.55);
+    breakIt(w, me);
+    run(w, 3.5, undefined, endless);
+    expect(again(w, me)).toBeUndefined();
+    const effort = { left: 2000 };
+    bringBack(w, endless, effort);
+    expect(effort.left).toBeLessThanOrEqual(0);
+    expect(effort.left).toBeGreaterThan(-1000);
+    w.bodies = w.bodies.filter((b) => b !== inTheWay);
+    run(w, 0.1, undefined, endless);
+    expect(again(w, me)).toBeDefined();
   });
 
   it('cannot be hurt for three seconds, and shows that to others', () => {

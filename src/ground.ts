@@ -10,6 +10,11 @@ const GRAVITY = 9.8;
 /** Above this, a body could pass through another between two ticks. */
 export const TOP_SPEED = 10;
 
+/** What is left of the work that may go into something: one for every time that something is compared with something else. */
+export interface Effort {
+  left: number;
+}
+
 export function solidsNear(world: World, body: Body, reach: number) {
   const radius = outerRadius(body) + reach;
   return solidsAround(world, body.x, body.y, radius).filter((s) => s.blocksMove && isAround(s, body.x, body.y, radius));
@@ -30,10 +35,11 @@ export function supportAt(body: Body, x: number, y: number, solids: Solid[]) {
 }
 
 /** Whether the ground rises to `top` at (x, y) without any single rise above one step. Lets long furniture lie across a stair. */
-function risesInSteps(body: Body, x: number, y: number, top: number, solids: Solid[]) {
+function risesInSteps(body: Body, x: number, y: number, top: number, solids: Solid[], effort?: Effort) {
   const count = Math.max(1, Math.ceil(length(x - body.x, y - body.y) / 0.04));
   let z = body.z;
   for (let i = 1; i <= count; i++) {
+    if (effort) effort.left -= solids.length;
     const px = body.x + ((x - body.x) * i) / count;
     const py = body.y + ((y - body.y) * i) / count;
     let ground = -Infinity;
@@ -48,22 +54,24 @@ function risesInSteps(body: Body, x: number, y: number, top: number, solids: Sol
   return z >= top - TOLERANCE;
 }
 
-function blocks(body: Body, solid: Solid, solids: Solid[]) {
+function blocks(body: Body, solid: Solid, solids: Solid[], effort?: Effort) {
   if (solid.bottom >= body.z + body.height - TOLERANCE) return false;
   if (solid.top <= body.z + (solid.stand ? body.stepUp : 0) + TOLERANCE && !isCeiling(solid, body.z)) return false;
   if (!solid.stand) return true;
   const p = nearestInside(solid, body.x, body.y);
-  return !risesInSteps(body, p.x, p.y, solid.top, solids);
+  return !risesInSteps(body, p.x, p.y, solid.top, solids, effort);
 }
 
-/** Moves the body out of every solid. Returns how deep it is still stuck. */
-export function separate(body: Body, solids: Solid[]) {
+/** Moves the body out of every solid. Returns how deep it is still stuck. Once an `effort` is used up it gives up, and the body counts as stuck. */
+export function separate(body: Body, solids: Solid[], effort?: Effort) {
   let worst = 0;
   for (let round = 0; round < 4; round++) {
     worst = 0;
+    if (effort) effort.left -= solids.length;
     for (const s of solids) {
+      if (effort && effort.left <= 0) return Infinity;
       const hit = contact(body, s);
-      if (!hit || !blocks(body, s, solids)) continue;
+      if (!hit || !blocks(body, s, solids, effort)) continue;
       body.x += hit.nx * hit.depth;
       body.y += hit.ny * hit.depth;
       worst = Math.max(worst, hit.depth);

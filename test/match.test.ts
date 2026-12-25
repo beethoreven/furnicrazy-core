@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extras, modeWith } from '../content/index.ts';
-import { contact, createMatch, floorOf, nextRandom, seedRandom, step, type Intent, type Slot, type World } from '../src/index.ts';
+import { contact, createMatch, floorOf, MOST_PARTS, nextRandom, seedRandom, step, type Intent, type Slot, type World } from '../src/index.ts';
 import { endlessRules, house, kinds, longHouse, room, rules } from './helpers.ts';
 
 /** Presses keys at random, more or less like somebody who has never played. */
@@ -84,7 +84,7 @@ describe('whole matches', () => {
 
   it('hold no more than can be played with, however large the house claims to be', () => {
     const floor = { storey: 'ground', area: [0, 0, 4000, 4000] as [number, number, number, number], look: 'plank' };
-    const surfaces = Array.from({ length: 60 }, (_, i) => ({ id: i === 0 ? 'floor' : `floor_${i}`, ...floor }));
+    const surfaces = Array.from({ length: 40 }, (_, i) => ({ id: i === 0 ? 'floor' : `floor_${i}`, ...floor }));
     const huge = room({ size: [4000, 4000], surfaces, walls: [], zones: [{ id: 'all', surface: 'floor', area: [0, 0, 4000, 4000], max: 50 }, { id: 'more', surface: 'floor_1', area: [0, 0, 4000, 4000], max: 50 }, { id: 'most', surface: 'floor_2', area: [0, 0, 4000, 4000], max: 50 }] }); // prettier-ignore
     expect(floorOf(huge)).toBeCloseTo(1600);
     const all = endlessRules(modeWith(extras.map((e) => e.id)));
@@ -93,12 +93,35 @@ describe('whole matches', () => {
     expect(world.bodies.filter((b) => b.npc).length).toBeLessThanOrEqual(32);
   });
 
-  it('do not begin in a house with more walls than can be gone through', () => {
-    const walls = Array.from({ length: 120 }, (_, i) => ({ id: `w${i}`, storey: 'ground', path: Array.from({ length: 30 }, (__, k) => [300 + 10 * (k >> 1), 300 + 4 * i + 2 * (((k + 1) >> 1) % 2)] as [number, number]), thickness: 4, height: 240, look: 'plaster' })); // prettier-ignore
-    const dense = room({ walls, zones: [{ id: 'all', surface: 'floor', area: [460, 300, 300, 400], max: 50 }] });
-    const began = performance.now();
-    expect(() => createMatch(dense, rules, eight, kinds, 1)).toThrow('too complicated');
-    expect(performance.now() - began).toBeLessThan(3000);
+  it('are only played in houses of so many parts, in all and in one place', () => {
+    /** A wall that goes to and fro, of so many pieces, `apart` centimetres from one another. */
+    const fence = (id: number, pieces: number, x: number, y: number, apart: number) => ({ id: `w${id}`, storey: 'ground', path: Array.from({ length: pieces + 1 }, (_, k) => [x + apart * (k >> 1), y + 40 * (((k + 1) >> 1) % 2)] as [number, number]), thickness: 4, height: 240, look: 'plaster' }); // prettier-ignore
+    const zones = [{ id: 'all', surface: 'floor', area: [20, 900, 1160, 90] as [number, number, number, number], max: 50 }];
+    const spread = (fences: number) => room({ walls: Array.from({ length: fences }, (_, i) => fence(i, 30, 20, 20 + 42 * i, 70)), zones });
+    expect(spread(19).solids.length).toBe(571);
+    expect(() => spread(20)).toThrow('too complicated');
+    const packed = (pieces: number) => room({ walls: [fence(1, pieces, 210, 210, 10), fence(2, pieces, 210, 300, 10)], zones });
+    expect(packed(20).solids.length).toBeLessThan(MOST_PARTS.together);
+    expect(() => packed(30)).toThrow('too complicated');
+  });
+
+  it('share one amount of work for all who look for a place, and begin without the people who find none', () => {
+    // The furniture stands on the platform. All there is of the floor is the foot of the stair, which stays free.
+    const narrow = room({
+      objects: [{ id: 'platform', storey: 'ground', object: 'platform', at: [600, 300], turn: 0, size: [600, 260] }],
+      stairs: [{ id: 'steps', area: [550, 430, 100, 60], climb: 'north', from: 'floor', to: 'platform.top', steps: 2, look: 'steps' }],
+      zones: [
+        { id: 'high', surface: 'platform.top', area: [300, 170, 600, 260], max: 50 },
+        { id: 'low', surface: 'floor', area: [550, 490, 100, 110], max: 50 },
+      ],
+    });
+    const all = endlessRules(modeWith(extras.map((e) => e.id)));
+    const effort = { left: 150_000 };
+    const { world, seats } = createMatch(narrow, { ...all, mode: { ...all.mode, decoys: 0 } }, ['pouf', 'sofa'], kinds, 1, effort);
+    expect(seats).toHaveLength(2);
+    expect(world.bodies.some((b) => b.npc)).toBe(false);
+    expect(effort.left).toBeLessThanOrEqual(0);
+    expect(effort.left).toBeGreaterThan(-1000);
   });
 
   it('end when one player is left', () => {

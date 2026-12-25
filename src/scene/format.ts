@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 /** Scene files may come from players, so everything is bounded and unknown fields are refused. Lengths are whole centimetres. */
 export const LIMITS = { bytes: 131_072, size: 4000, height: 600, surfaces: 64, walls: 128, objects: 300, stairs: 32, zones: 64 };
+/**
+ * Of how many parts a house may consist: every piece of wall between two corners or openings, every step, thing and floor;
+ * and how many of them may reach into the same two by two metres. Whoever walks there is compared with all of them, many
+ * times a second. The houses of the game have up to 219 and 20.
+ */
+export const MOST_PARTS = { inAll: 600, together: 50 };
 
 const between = (low: number, high: number) => z.number().int().min(low).max(high);
 const id = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);

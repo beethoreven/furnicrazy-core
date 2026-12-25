@@ -18,6 +18,7 @@
 - **規則不認識任何一件傢俱。** 新增傢俱只加一個檔案，並列入 `content/characters.ts`。`ready` 是 `false` 的傢俱不會出現在對戰裡。
 - **玩法可以疊加。** 基本規則加上任意幾個玩法（`content/modes.ts` 的 `extras`），每一個只寫屋子裡多了誰、碰到會怎樣。寶寶、大人和狗的外形、動作、頭上的記號和行為參數在 `content/npc`。
 - **房子用房間來描述。** `content/scenes/plan.ts` 的 `build` 從房間、通道和擺設算出牆、開口和可以擺傢俱的地方，畫錯的地方會一次列出來。新增房子只加一個檔案，並列入 `content/houses.ts`。照公開平面圖做的房子，出處和授權寫在同一個地方，會顯示在遊戲裡。
+- **玩家自己的房子先檢查再用。** `problemsWith` 列出一個檔案哪裡不能玩。房子由幾塊組成、同一處擠了幾塊（`MOST_PARTS`），以及找位置要花多少運算（`MOST_WORK`）都有上限。
 - **躲著的玩家和假傢俱是同一種東西。** `viewOf` 算出一位玩家可以知道的全部資訊，兩者的欄位完全相同。`key` 只能留在伺服器，送出前要換成每位玩家各自的代號。
 - **每件傢俱都有同一組共通能力。** 走路、跳、躲藏、視野等預設值寫在 `content/base.ts`，只有一份。攻擊和特殊攻擊寫在每件傢俱自己的檔案裡。
 - **電腦玩家跟真人用一樣的按鍵。** `Computer` 每一格時間回答按了哪些鍵，只看 `viewOf` 給它的東西。它會躲開正在追人的大人和狗。
@@ -62,6 +63,7 @@ This package touches no screen, network or clock, so the same code runs on the s
 - **The rules know no particular furniture.** Adding a piece takes one file and one line in `content/characters.ts`. Furniture with `ready: false` never appears in a match.
 - **Modes can be combined.** Any number of extras (`extras` in `content/modes.ts`) go on top of the basic rules; each only says who else is in the house and what follows when they are touched. Babies, adults and dogs, with their looks, motions, marks and the parameters of what they do, are in `content/npc`.
 - **Houses are told by their rooms.** `build` in `content/scenes/plan.ts` works out walls, openings and the places where furniture may stand from rooms, ways and things, and lists every mistake at once. A new house takes one file and an entry in `content/houses.ts`. Where a house follows a published plan, its source and licence are written there too, and shown in the game.
+- **Houses of players are checked before they are used.** `problemsWith` lists what keeps a file from being played. There are limits to how many parts a house has in all and in one place (`MOST_PARTS`), and to how much work it takes to find places in it (`MOST_WORK`).
 - **A hidden player and a decoy are the same kind of thing.** `viewOf` returns everything one player may know, with exactly the same fields for both. `key` stays on the server and must be replaced by an id of the viewer's own before sending.
 - **All furniture has the same abilities.** Walking, jumping, hiding, sight and so on have one set of usual values in `content/base.ts`. Attacks and special attacks are in each piece's own file.
 - **Computer players press the same keys as people.** `Computer` answers which keys are down in every tick, and looks at nothing but what `viewOf` gives it.

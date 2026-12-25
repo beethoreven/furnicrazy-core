@@ -1,6 +1,6 @@
 import { length } from './math.ts';
 import type { World } from './model.ts';
-import { covers, distanceTo, outerRadius, type Placed } from './shapes.ts';
+import { covers, distanceTo, type Placed } from './shapes.ts';
 import { storeyOf } from './storeys.ts';
 
 /** Distance between two neighbouring places, metres. */
@@ -61,9 +61,11 @@ function netOf(world: World, clearance: number): Net {
 
 /** Visits the cells whose middle may lie within `reach` of a shape. */
 function around({ columns, rows }: Pick<Net, 'columns' | 'rows'>, s: Placed, reach: number, visit: (cell: number, x: number, y: number) => void) {
-  const r = outerRadius(s) + reach;
-  for (let row = Math.max(0, Math.floor((s.y - r) / CELL)); row < Math.min(rows, Math.ceil((s.y + r) / CELL)); row++) {
-    for (let column = Math.max(0, Math.floor((s.x - r) / CELL)); column < Math.min(columns, Math.ceil((s.x + r) / CELL)); column++) {
+  // The upright box around it: a circle around a long wall would take in half of the house.
+  const halfX = s.hx * Math.abs(s.ux) + s.hy * Math.abs(s.uy) + s.r + reach;
+  const halfY = s.hx * Math.abs(s.uy) + s.hy * Math.abs(s.ux) + s.r + reach;
+  for (let row = Math.max(0, Math.floor((s.y - halfY) / CELL)); row < Math.min(rows, Math.ceil((s.y + halfY) / CELL)); row++) {
+    for (let column = Math.max(0, Math.floor((s.x - halfX) / CELL)); column < Math.min(columns, Math.ceil((s.x + halfX) / CELL)); column++) {
       visit(row * columns + column, (column + 0.5) * CELL, (row + 0.5) * CELL);
     }
   }

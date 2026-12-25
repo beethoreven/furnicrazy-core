@@ -1,4 +1,4 @@
-import { ContentError, createMatch, loadScene, type SceneFile } from '../src/index.ts';
+import { ContentError, createMatch, loadScene, MOST_WORK, type Effort, type SceneFile } from '../src/index.ts';
 import { allFloors, allWallLooks } from './materials.ts';
 import { classic, extras, makeRules, modeWith, objectRules, readyFurniture } from './index.ts';
 
@@ -28,7 +28,9 @@ export function problemsWith(text: string): string[] {
     if (unknown.length > 0) return unknown;
     const kinds = readyFurniture();
     const picks = Array.from({ length: PLAYERS }, (_, i) => kinds[i % kinds.length]!);
-    for (const mode of [classic, modeWith(extras.map((e) => e.id))]) createMatch(scene, makeRules({ ...mode, decoys: 0 }), picks, kinds, 1);
+    // One check is one piece of work, however many matches it tries out.
+    const effort: Effort = { left: MOST_WORK.needed };
+    for (const mode of [classic, modeWith(extras.map((e) => e.id))]) createMatch(scene, makeRules({ ...mode, decoys: 0 }), picks, kinds, 1, effort);
     // What players pick is up to them: it also has to work out when all of them are what takes up the most floor.
     const rules = makeRules({ ...classic, decoys: 0 });
     const floorOf = (kind: string) => rules.kinds[kind]!.width * rules.kinds[kind]!.depth;
@@ -40,6 +42,7 @@ export function problemsWith(text: string): string[] {
         Array.from({ length: PLAYERS }, () => largest),
         kinds,
         seed,
+        effort,
       );
     return [];
   } catch (error) {

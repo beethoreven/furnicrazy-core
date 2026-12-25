@@ -18,7 +18,7 @@ const plans = new WeakMap<World['solids'], Plan>();
 
 const cellAt = (v: number, count: number) => Math.min(count - 1, Math.max(0, Math.floor(v / CELL)));
 
-function planOf(world: World): Plan {
+function planOf(world: Pick<World, 'solids' | 'movers'>): Plan {
   const known = plans.get(world.solids);
   if (known) return known;
   const { solids } = world;
@@ -62,5 +62,8 @@ export function solidsAround(world: World, x: number, y: number, reach: number):
   }
   return list.sort((a, b) => a - b).map((i) => world.solids[i]!);
 }
+
+/** How many parts of a house there are where most of them come together. */
+export const mostTogether = (house: Pick<World, 'solids' | 'movers'>) => Math.max(...planOf(house).cells.map((cell) => cell.length));
 
 export const solidById = (world: World, id: string): Solid => planOf(world).byId.get(id)!;

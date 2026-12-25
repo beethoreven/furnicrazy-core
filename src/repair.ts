@@ -1,10 +1,13 @@
 import { toTicks } from './actions.ts';
+import type { Effort } from './ground.ts';
 import { findPlace, makeActor, makeBody } from './match.ts';
 import type { Body, World } from './model.ts';
 import type { Rules } from './rules.ts';
 
 /** Free space around it, metres. With as much as at the start, a full house would have no place but the one it has just left. */
 const SPACES = [0.3, 0.12];
+/** How much may be compared in one tick in search of places, for all who are due together. */
+const MOST_WORK = 20_000;
 
 /** Takes something broken away to be repaired, if the mode has that. */
 export function sendToRepair(world: World, rules: Rules, body: Body) {
@@ -13,12 +16,12 @@ export function sendToRepair(world: World, rules: Rules, body: Body) {
 }
 
 /** Puts whatever is repaired somewhere in the house. It keeps its number, and with that its points. */
-export function bringBack(world: World, rules: Rules) {
+export function bringBack(world: World, rules: Rules, effort: Effort = { left: MOST_WORK }) {
   const due = world.repairs.filter((r) => r.back <= world.tick);
   for (const repair of due) {
     const kind = rules.kinds[repair.body.kind]!;
     let body: Body | null = null;
-    for (const space of SPACES) body ??= findPlace(world, world, kind, repair.body.id, new Map(), world.random.play!, space);
+    for (const space of SPACES) body ??= findPlace(world, world, kind, repair.body.id, new Map(), world.random.play!, space, effort);
     // Where there is no room at the moment, there will be some soon.
     if (!body) continue;
     const { x, y, z, support, ux, uy } = body;

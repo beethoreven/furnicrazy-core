@@ -7,8 +7,8 @@ import type { SlimSnapshot } from './snapshots.ts';
 export * from './snapshots.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 9;
-export const CORE_VERSION = '2.1.0';
+export const PROTOCOL = 10;
+export const CORE_VERSION = '2.2.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -131,14 +131,24 @@ export interface Place {
   /** Never broken, where that is worth points. */
   unbroken: boolean;
 }
-/** `full`: the room. `busy`: the whole server. `removed`: by the host. */
-export type Farewell = 'full' | 'removed' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy';
+/**
+ * `full`: the room. `busy`: the whole server. `removed`: by the host. `idle`: did nothing in a lobby for long, and somebody
+ * else needed the place. `used_up`: nobody can play until midnight UTC.
+ */
+export type Farewell = 'full' | 'removed' | 'unknown_room' | 'started' | 'replaced' | 'restarting' | 'version' | 'bad' | 'busy' | 'idle' | 'used_up';
+/** What the server tells a page before it connects. `closed`: why nobody can come in now. */
+export interface ServerVersion {
+  core: string;
+  protocol: number;
+  closed?: Farewell;
+}
 /**
  * What the server has to say to a room. Players of one room may read different languages, so it is put into words by each page.
  * `removed`: the host has asked `name` to leave, and the room has another code. `no_floor`: the house does not hold all the
  * furniture. `not_begun`: the match did not begin for another reason. `used_up`: no more matches until midnight UTC.
+ * `too_slow`: the house that somebody has brought takes so much work that the match goes slower.
  */
-export type News = { id: 'removed'; name: string; room: string } | { id: 'no_floor' } | { id: 'not_begun' } | { id: 'used_up' };
+export type News = { id: 'removed'; name: string; room: string } | { id: 'no_floor' } | { id: 'not_begun' } | { id: 'used_up' } | { id: 'too_slow' };
 export type ServerMessage =
   /** Comes again when the room gets another code. */
   | { t: 'welcome'; room: string; seat: string; you: number }
@@ -154,6 +164,8 @@ export type ServerMessage =
       /** The host wants to start, but as many matches as possible are being played: it begins by itself as soon as one is over. */
       waiting: boolean;
     }
+  /** Comes in a room while there is nothing else to tell, so that a page notices when nothing reaches it any more. */
+  | { t: 'here' }
   /** Once a second while a room waits. `ahead`: rooms that come first. `seconds`: how long it takes at most, or null if nobody knows. */
   | { t: 'queue'; ahead: number; seconds: number | null }
   /** Everything a client needs to run the same rules. `left`: how many players are not out, for whoever comes back into a match. */

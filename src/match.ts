@@ -1,4 +1,4 @@
-import { separate, supportAt } from './ground.ts';
+import { separate, supportAt, type Effort } from './ground.ts';
 import { FACING_STEPS, stepToFacing, toCentimetre } from './math.ts';
 import type { Actor, Body, Kind, World } from './model.ts';
 import { solidsAround } from './near.ts';
@@ -19,16 +19,13 @@ const SPACES = [ROOMY, 0.6, 0.3, TIGHT];
 /** With so many pieces left out at a time, a large house with little room to stand in is not tried again and again. */
 const FEWER = 0.8;
 /**
- * How much may be compared in search of places before a house counts as too complicated. Houses of players come with
- * whatever walls they like, and nothing else gets done while a place is looked for. Every house of the game needs less than
- * half of it, most of them less than a tenth.
+ * How much may be compared while places are looked for before a house counts as too complicated. Houses of players come with
+ * whatever walls they like, and nothing else gets done meanwhile. `needed` is for the furniture that there has to be, and for
+ * people; `decoys` comes on top at the start of a match. Of the houses of the game none has used more than 0.2 and 1.9 million.
  */
-const MOST_WORK = 5_000_000;
+export const MOST_WORK = { needed: 1_000_000, decoys: 3_000_000 };
 /** What looking at a place costs even where there is nothing. */
 const LEAST_WORK = 40;
-interface Effort {
-  left: number;
-}
 /** More than these no house gets, however large it is: everything is compared with everything else in every tick. */
 const MOST_PIECES = 110;
 const MOST_PEOPLE = 16;
@@ -108,7 +105,14 @@ export function createWorld(scene: Scene, seed: Seed): World {
  * one routine without knowing for whom it is. Only then a draw of its own says which pieces are the players', so that not even
  * whoever could work out how the house was furnished knows them.
  */
-export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKinds: string[], seed: Seed): { world: World; seats: number[] } {
+export function createMatch(
+  scene: Scene,
+  rules: Rules,
+  picks: string[],
+  decoyKinds: string[],
+  seed: Seed,
+  effort: Effort = { left: MOST_WORK.needed },
+): { world: World; seats: number[] } {
   const [least, most] = rules.mode.players;
   if (picks.length < least || picks.length > most) throw new ContentError([`${rules.mode.id} needs ${least} to ${most} players`]);
   for (const kind of [...picks, ...decoyKinds]) if (!Object.hasOwn(rules.kinds, kind)) throw new ContentError([`unknown furniture "${kind}"`]);
@@ -119,9 +123,10 @@ export function createMatch(scene: Scene, rules: Rules, picks: string[], decoyKi
   const needed = [...picks, ...new Set(picks)];
   const wanted = Math.min(MOST_PIECES, picks.length + Math.round((rules.mode.decoys * floorOf(scene)) / 100));
   const extra = Math.max(0, wanted - needed.length);
-  if (!furnish(world, scene, rules, needed, decoyKinds, extra, random)) throw new ContentError([`"${scene.id}" has no room for ${picks.length} players`]);
+  if (!furnish(world, scene, rules, needed, decoyKinds, extra, random, effort))
+    throw new ContentError([`"${scene.id}" has no room for ${picks.length} players`]);
   const seats = seatPlayers(world, rules, picks, randomFor(seed, 'seats'));
-  addPeople(world, scene, rules, random);
+  addPeople(world, scene, rules, random, effort);
   if (rules.mode.people.length > 0) prepareWays(world);
   return { world, seats };
 }
@@ -137,16 +142,25 @@ function seatPlayers(world: World, rules: Rules, picks: string[], random: Random
 }
 
 /** Puts furniture into the house: at least what is needed, and as much more as there is room for. False if there is not enough. */
-function furnish(world: World, scene: Scene, rules: Rules, needed: string[], decoyKinds: string[], extra: number, random: RandomState): boolean {
-  // What is needed alone has its own share of the work, so that a house that was checked without decoys also starts with them.
-  const [withMore, without]: [Effort, Effort] = [{ left: MOST_WORK }, { left: MOST_WORK }];
+function furnish(
+  world: World,
+  scene: Scene,
+  rules: Rules,
+  needed: string[],
+  decoyKinds: string[],
+  extra: number,
+  random: RandomState,
+  effort: Effort,
+): boolean {
+  // Decoys have their own share of the work, so that a house that was checked without them also starts with them.
+  const forMore: Effort = { left: MOST_WORK.decoys };
   for (const space of SPACES) {
-    for (let more = extra; more > 0 && withMore.left > 0; more = Math.floor(more * FEWER)) {
+    for (let more = extra; more > 0 && forMore.left > 0; more = Math.floor(more * FEWER)) {
       const kinds = Array.from({ length: more }, () => decoyKinds[Math.floor(nextRandom(random) * decoyKinds.length)]!);
-      if (placeAll(world, scene, rules, needed, kinds, space, random, withMore)) return true;
+      if (placeAll(world, scene, rules, needed, kinds, space, random, forMore)) return true;
     }
-    if (placeAll(world, scene, rules, needed, [], space, random, without)) return true;
-    if (without.left <= 0) throw new ContentError([`"${scene.id}" is too complicated`]);
+    if (placeAll(world, scene, rules, needed, [], space, random, effort)) return true;
+    if (effort.left <= 0) throw new ContentError([`"${scene.id}" is too complicated`]);
   }
   return false;
 }
@@ -176,15 +190,16 @@ function placeAll(world: World, scene: Scene, rules: Rules, needed: string[], mo
 
 const anyFacing = (random: RandomState) => stepToFacing(Math.floor(nextRandom(random) * FACING_STEPS));
 /** People who are in the house from the start. They cannot climb down from furniture, so they start on a floor. */
-function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState) {
+function addPeople(world: World, whole: Scene, rules: Rules, random: RandomState, effort: Effort) {
   const zones = whole.zones.filter((z) => world.storeys.some((floor) => Math.abs(z.top - floor) < 1e-6));
   if (zones.length === 0) return;
   const scene = { ...whole, zones };
+  const floor = floorOf(whole);
   const used = new Map<string, number>();
   for (const { kinds, count, every } of rules.mode.people) {
     const first = Math.floor(nextRandom(random) * kinds.length);
-    for (let i = 0; i < Math.min(MOST_PEOPLE, Math.max(count, Math.round(floorOf(whole) / every))); i++) {
-      const body = findPlace(world, scene, rules.kinds[kinds[(first + i) % kinds.length]!]!, nextBodyId(world), used, random, TIGHT);
+    for (let i = 0; i < Math.min(MOST_PEOPLE, Math.max(count, Math.round(floor / every))); i++) {
+      const body = findPlace(world, scene, rules.kinds[kinds[(first + i) % kinds.length]!]!, nextBodyId(world), used, random, TIGHT, effort);
       if (!body) continue;
       body.npc = makeNpc(world, body);
       world.bodies.push(body);
@@ -224,11 +239,12 @@ export function findPlace(
   used: Map<string, number>,
   random: RandomState,
   space: number,
-  effort: Effort = { left: MOST_WORK },
+  effort: Effort,
 ): Body | null {
   const sizeOf = ({ area: [x0, y0, x1, y1] }: Zone) => (x1 - x0) * (y1 - y0);
   const whole = scene.zones.reduce((sum, z) => sum + sizeOf(z), 0);
   for (let attempt = 0; attempt < 1000 && effort.left > 0; attempt++) {
+    effort.left -= LEAST_WORK + scene.zones.length + scene.clear.length + world.bodies.length;
     // Every square metre is as likely as any other.
     let left = nextRandom(random) * whole;
     const zone = scene.zones.find((z) => (left -= sizeOf(z)) < 0) ?? scene.zones[0]!;
@@ -248,15 +264,11 @@ function fits(world: World, scene: Ground, body: Body, zone: Zone, space: number
   const [x0, y0, x1, y1] = zone.area;
   if (body.x - ex < x0 || body.x + ex > x1 || body.y - ey < y0 || body.y + ey > y1) return false;
   if (scene.clear.some((c) => Math.abs(c.z - body.z) < 0.5 && contact(areaShape(c.area), body))) return false;
-  effort.left -= LEAST_WORK + world.bodies.length;
   if (world.bodies.some((other) => sameStorey(world, other.z, body.z) && contact({ ...body, r: space }, other))) return false;
   const solids = solidsAround(world, body.x, body.y, outerRadius(body) + 0.1);
-  // How long it takes to find out what blocks the way grows with the square of how much there is.
-  effort.left -= solids.length ** 2;
-  if (effort.left <= 0) return false;
   const trial = { ...body };
-  separate(trial, solids);
-  if (Math.abs(trial.x - body.x) + Math.abs(trial.y - body.y) > 1e-9) return false;
+  separate(trial, solids, effort);
+  if (effort.left <= 0 || Math.abs(trial.x - body.x) + Math.abs(trial.y - body.y) > 1e-9) return false;
   const under = supportAt(body, body.x, body.y, solids);
   if (!under || Math.abs(under.top - zone.top) > 1e-6) return false;
   body.support = under.id;

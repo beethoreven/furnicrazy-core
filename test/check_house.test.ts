@@ -25,6 +25,17 @@ describe('checking a house', () => {
     small.zones = [{ id: 'all', surface: 'floor', area: [0, 0, 450, 450], max: 50 }];
     expect(problemsWith(JSON.stringify(small))[0]).toContain('no room for 8 players');
   });
+  it('refuses one of more parts than can be played in', () => {
+    const { storey } = allHouses[0]!.surfaces[0]!;
+    const pile = Array.from({ length: 60 }, (_, i) => ({
+      id: `plant_${i}x`,
+      storey,
+      object: 'plant',
+      at: [300 + (i % 9), 300] as [number, number],
+      turn: 0 as const,
+    }));
+    expect(changed((f) => void f.objects.push(...pile))).toEqual([`"${allHouses[0]!.id}" is too complicated`]);
+  });
   it('refuses floors, walls and stairs that look like nothing there is', () => {
     expect(changed((f) => void (f.surfaces[0]!.look = 'counter'))[0]).toMatch(/^surfaces\..*unknown look "counter"$/);
     expect(changed((f) => void (f.walls[0]!.look = 'constructor'))[0]).toMatch(/^walls\..*unknown look "constructor"$/);

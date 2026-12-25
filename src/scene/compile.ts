@@ -1,7 +1,8 @@
 import type { Mover, Solid } from '../model.ts';
+import { mostTogether } from '../near.ts';
 import { ContentError } from '../rules.ts';
 import { storeyOf } from '../storeys.ts';
-import { LIMITS, sceneSchema, type SceneData, type SceneObject } from './format.ts';
+import { LIMITS, MOST_PARTS, sceneSchema, type SceneData, type SceneObject } from './format.ts';
 
 /** x0, y0, x1, y1 in metres. */
 export type Rect = [number, number, number, number];
@@ -133,6 +134,8 @@ export function compileScene(data: SceneData, objects: Record<string, SceneObjec
   for (const wall of data.walls) addWall(wall, levelOf(wall.storey), add, issues);
   for (const placed of data.objects) addObject(scene, placed, objects, levelOf(placed.storey), house, add, issues);
   for (const stair of data.stairs) addStair(scene, stair, add, issues);
+  if (scene.solids.length > MOST_PARTS.inAll || mostTogether(scene) > MOST_PARTS.together)
+    throw new ContentError([...issues, `"${data.id}" is too complicated`]);
   for (const zone of data.zones) {
     const surface = scene.surfaces.find((s) => s.id === zone.surface);
     const area = toRect(zone.area);
