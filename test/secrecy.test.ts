@@ -21,15 +21,15 @@ describe('a hidden player and a decoy', () => {
       const w = worldOf();
       const viewer = put(w, 'vacuum', 6, 7, { id: 1 });
       // Both stand flush against a wall, so holding a key towards it achieves nothing.
-      const real = put(w, 'fridge', 0.49, swapped ? 6 : 8, { id: swapped ? 2 : 3 });
+      const player = put(w, 'fridge', 0.49, swapped ? 6 : 8, { id: swapped ? 2 : 3 });
       put(w, 'fridge', 0.49, swapped ? 8 : 6, { id: swapped ? 3 : 2, player: false });
       const out: string[] = [];
       for (let i = 0; i < 60; i++) {
         const intent: Intent = { mx: -1, my: 0, press: slots[i % slots.length], use: i % 5 < 3 };
-        run(w, 1 / 30, () => [[real, intent]]);
+        run(w, 1 / 30, () => [[player, intent]]);
         out.push(JSON.stringify(viewOf(w, rules, viewer)));
       }
-      expect(real.actor!.hidden).toBe(true);
+      expect(player.actor!.hidden).toBe(true);
       return out;
     });
     expect(views[1]).toEqual(views[0]);

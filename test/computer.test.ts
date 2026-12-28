@@ -66,18 +66,18 @@ describe('a computer player', () => {
     expect(strikes(play(w, new Map([[me.id, new Computer(5, bold)]]), 40))).toEqual([]);
   });
 
-  it('is not told by anything but eyes who is a player: what it does is the same beside a fake one', () => {
-    const at = (fake: boolean) => {
+  it('is not told by anything but eyes who is a player: what it does is the same beside a decoy', () => {
+    const at = (isDecoy: boolean) => {
       const w = worldOf();
       const me = put(w, 'washer', 3, 5, { id: 1 });
-      (fake ? decoy : put)(w, 'pouf', 6, 5, { id: 2 });
+      (isDecoy ? decoy : put)(w, 'pouf', 6, 5, { id: 2 });
       const way: string[] = [];
       play(w, new Map([[me.id, new Computer(8, bold)]]), 30, () => way.push(`${me.x.toFixed(2)},${me.y.toFixed(2)}`));
       return way;
     };
     // Until it strikes at it, if it ever does; a player would break then.
-    const [real, fake] = [at(false), at(true)];
-    expect(real.slice(0, 400)).toEqual(fake.slice(0, 400));
+    const [player, other] = [at(false), at(true)];
+    expect(player.slice(0, 400)).toEqual(other.slice(0, 400));
   });
 
   it('leaves alone whom it is told to, and everybody without any boldness', () => {

@@ -209,7 +209,7 @@ export class Computer {
     const prey = seen.find((b) => b.key === plan.prey);
     if (prey) {
       Object.assign(plan, { at: { x: prey.x, y: prey.y, z: prey.z }, seen: world.tick, eyes: plan.eyes || prey.alive !== undefined });
-      // It has struck and nothing broke: a fake one.
+      // It has struck and nothing broke: real furniture.
       if (plan.struck && !plan.eyes && !body.actor!.action) this.harmless.add(plan.prey);
     }
     const isOver = this.harmless.has(plan.prey) && !plan.eyes && plan.struck;

@@ -152,21 +152,21 @@ describe('going beneath furniture', () => {
     });
     return { w, me, over, way };
   };
-  const fakeSofa = (w: World) => decoy(w, 'sofa', 6, 5, { id: 2 });
+  const decoySofa = (w: World) => decoy(w, 'sofa', 6, 5, { id: 2 });
 
   it('leaves whoever has not come out in time beneath, hidden', () => {
-    const { me, over } = dive(fakeSofa);
+    const { me, over } = dive(decoySofa);
     expect(me.x).toBeCloseTo(6, 0);
     expect([over.x, over.y]).toEqual([6, 5]);
     expect([me.actor!.hidden, me.actor!.action, me.low]).toEqual([true, null, true]);
-    const outside = dive(fakeSofa, 4.5);
+    const outside = dive(decoySofa, 4.5);
     expect([outside.me.actor!.hidden, outside.me.low]).toEqual([false, false]);
   });
 
   it('is the same beneath a hidden player as beneath a decoy, or it would tell who is who', () => {
     for (const kind of kinds) {
-      const [real, fake] = [put, decoy].map((make) => dive((w) => make(w, kind, 6, 5, { id: 2 })).way);
-      expect(real, kind).toEqual(fake);
+      const [player, other] = [put, decoy].map((make) => dive((w) => make(w, kind, 6, 5, { id: 2 })).way);
+      expect(player, kind).toEqual(other);
     }
   });
 
@@ -179,7 +179,7 @@ describe('going beneath furniture', () => {
   });
 
   it('lets it come out again whenever it wants to, but not in under anything else', () => {
-    const { w, me, over } = dive(fakeSofa);
+    const { w, me, over } = dive(decoySofa);
     run(w, 0.8, walk(me, -1, 0));
     expect(contact(me, over)).toBeNull();
     expect([me.low, me.actor!.hidden]).toEqual([false, false]);
@@ -188,7 +188,7 @@ describe('going beneath furniture', () => {
   });
 
   it('shows nothing of what is wholly beneath, and what sticks out looks like any robot', () => {
-    const { w, me, over } = dive(fakeSofa);
+    const { w, me, over } = dive(decoySofa);
     Object.assign(me, { x: 6, y: 5 });
     const near = put(w, 'pouf', 3.5, 5);
     const seen = () => viewOf(w, rules, near).bodies.filter((b) => b.kind === 'robot_vacuum');
@@ -205,7 +205,7 @@ describe('going beneath furniture', () => {
   });
 
   it('is found out when somebody shoves away what is above', () => {
-    const { w, me, over } = dive(fakeSofa);
+    const { w, me, over } = dive(decoySofa);
     const pusher = put(w, 'fridge', 6, 3.2);
     expect(viewOf(w, rules, pusher).bodies.some((b) => b.key === me.id)).toBe(false);
     run(w, 1.6, walk(pusher, 0, 1));
@@ -216,7 +216,7 @@ describe('going beneath furniture', () => {
   });
 
   it('can look out from there on all sides', () => {
-    const { w, me, over } = dive(fakeSofa);
+    const { w, me, over } = dive(decoySofa);
     Object.assign(me, { x: over.x, y: over.y });
     const beside = [[0, 1.2], [0, -1.2], [1.2, 0], [-1.2, 0]].map(([x, y]) => decoy(w, 'robot_vacuum', over.x + x!, over.y + y!)); // prettier-ignore
     expect(viewOf(w, rules, me).bodies.filter((b) => b.kind === 'robot_vacuum')).toHaveLength(beside.length);
@@ -235,7 +235,7 @@ describe('going beneath furniture', () => {
   });
 
   it('protects nobody from being struck', () => {
-    const { w, me } = dive(fakeSofa);
+    const { w, me } = dive(decoySofa);
     const foe = put(w, 'vacuum', 5, 5);
     run(w, 1, press(foe, 'attack'));
     expect(w.bodies).not.toContain(me);

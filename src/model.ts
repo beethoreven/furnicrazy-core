@@ -49,7 +49,7 @@ export interface RunningAction {
   /** Body id -> first tick at which it can be hit again. */
   hits: Record<number, number>;
 }
-/** What makes a body a player's furniture. A decoy has none: it cannot act, be hurt or be broken. */
+/** What makes a body a player's furniture, which is a fake. Real furniture, `decoy` in the code, has none: it cannot act, be hurt or be broken. */
 export interface Actor {
   hp: number;
   hidden: boolean;

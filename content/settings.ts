@@ -54,12 +54,12 @@ export const roomSettings: RoomSetting[] = [
   },
   {
     id: 'decoys',
-    name: '假傢俱',
-    en: { name: 'Decoys' },
+    name: '真傢俱',
+    en: { name: 'Real furniture' },
     usual: 'usual',
     options: [
       { value: 'few', name: '少', en: { name: 'Few' } },
-      { value: 'usual', name: '普通', about: '房子越大，假傢俱越多。', en: { name: 'Normal', about: 'The bigger the house, the more decoys.' } },
+      { value: 'usual', name: '普通', about: '房子越大，真傢俱越多。', en: { name: 'Normal', about: 'The bigger the house, the more real furniture.' } },
       { value: 'many', name: '多', en: { name: 'Many' } },
     ],
   },
