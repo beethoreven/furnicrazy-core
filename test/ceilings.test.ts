@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allHouses, classic, type Numbers } from '../content/index.ts';
-import { createWorld, makeActor, makeBody, step, storeyOf, type Body, type Intent } from '../src/index.ts';
+import { createWorld, makeActor, makeBody, step, storeyOf, type Body, type Intent, type World } from '../src/index.ts';
 import { endlessRules, kinds, scene, tallHouse } from './helpers.ts';
 
 const alone = (numbers: Numbers) => endlessRules(classic, numbers);
@@ -107,6 +107,42 @@ it('a door is fully open and fully shut whatever time it takes', () => {
     };
     expect([pull(), pull(), pull()], `${doorSeconds} s`).toEqual([1, 0, 1]);
   }
+});
+
+describe('a door', () => {
+  const rules = alone({});
+  /** Shut, with one piece of furniture that has walked against it from the side. */
+  const leaningOn = (id: string, away: number, turned: number) => {
+    const world = createWorld(scene(allHouses[0]!), 1);
+    const door = world.movers[0]!;
+    const sideways = Math.abs(door.travelX) > Math.abs(door.travelY);
+    const kind = rules.kinds[id]!;
+    const me = makeBody(kind, 1, door.homeX + (sideways ? 0 : away), door.homeY + (sideways ? away : 0), turned, 'floor', [1, 0], makeActor(kind));
+    world.bodies = [me];
+    const walk = { mx: sideways ? 0 : -1, my: sideways ? -1 : 0 };
+    for (let i = 0; i < 2 * world.hz; i++) step(world, rules, new Map([[1, walk]]));
+    return { world, door };
+  };
+  const pull = (world: World) => {
+    for (let i = 0; i < 4 * world.hz; i++) step(world, rules, new Map([[1, { mx: 0, my: 0, use: true }]]));
+    step(world, rules, new Map());
+  };
+
+  it.each(Object.keys(rules.kinds).filter((id) => !rules.kinds[id]!.npc))('slides for a %s that leans against it', (id) => {
+    for (let i = 0; i < 40; i++) {
+      const { world, door } = leaningOn(id, 0.9 + (i % 8) * 0.013, (i * Math.PI) / 20);
+      pull(world);
+      expect(door.open, `turned by ${i * 9} degrees`).toBe(1);
+    }
+  });
+  it('stops at whoever stands in its way', () => {
+    const { world, door } = leaningOn('pouf', 0.9, 0);
+    pull(world);
+    const kind = rules.kinds.fridge!;
+    world.bodies.push(makeBody(kind, 2, door.homeX, door.homeY, 0, 'floor', [1, 0], makeActor(kind)));
+    pull(world);
+    expect(door.open).toBeGreaterThan(0);
+  });
 });
 
 it('babies do not change with what is tuned for furniture', () => {

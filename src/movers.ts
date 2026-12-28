@@ -37,12 +37,15 @@ export function wayOf(mover: Mover, mx: number, my: number, isNew: boolean): boo
 }
 export const canSlide = (mover: Mover, opening: boolean) => (opening ? mover.open < 1 : mover.open > 0);
 
+/** Whoever leans against the panel, like the one who pulls it, touches it by less than this, and is not in its way. */
+const LEANING = 0.01;
 /** Slides the panel. Any body in the way stops it. */
 export function slide(world: World, mover: Mover, by: number) {
   const panel = panelOf(world, mover);
   const before = mover.open;
   place(mover, panel, clamp(before + by, 0, 1));
-  const inTheWay = world.bodies.some((b) => b.z < panel.top && b.z + b.height > panel.bottom && contact(b, panel as Placed));
+  const core = { ...panel, hx: panel.hx - LEANING, hy: panel.hy - LEANING } as Placed;
+  const inTheWay = world.bodies.some((b) => b.z < panel.top && b.z + b.height > panel.bottom && contact(b, core));
   if (inTheWay) place(mover, panel, before);
 }
 
