@@ -7,8 +7,8 @@ import type { SlimSnapshot } from './snapshots.ts';
 export * from './snapshots.ts';
 
 /** Raised whenever a client and a server of different versions could misunderstand each other. */
-export const PROTOCOL = 10;
-export const CORE_VERSION = '2.2.4';
+export const PROTOCOL = 11;
+export const CORE_VERSION = '2.3.0';
 
 export const LIMITS = {
   messageBytes: 4096,
@@ -166,8 +166,10 @@ export type ServerMessage =
     }
   /** Comes in a room while there is nothing else to tell, so that a page notices when nothing reaches it any more. */
   | { t: 'here' }
-  /** Once a second while a room waits. `ahead`: rooms that come first. `seconds`: how long it takes at most, or null if nobody knows. */
-  | { t: 'queue'; ahead: number; seconds: number | null }
+  /** Once a second while a room waits. `ahead`: rooms that come first. `seconds`: how long it takes at most. */
+  | { t: 'queue'; ahead: number; seconds: number }
+  /** Once a second in a match without a limit while other rooms wait: how long it may still last. Null once none waits any more. */
+  | { t: 'limit'; seconds: number | null }
   /** Everything a client needs to run the same rules. `left`: how many players are not out, for whoever comes back into a match. */
   | { t: 'start'; scene: SceneFile; mode: string; seconds: number | null; numbers: Numbers; hz: number; ticksPerSnapshot: number; left: number }
   | SlimSnapshot

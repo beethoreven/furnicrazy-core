@@ -19,7 +19,8 @@ export const OWN = 'own';
 export const ON = 'on';
 export const OFF = 'off';
 
-const LONGEST = 720;
+/** The longest limit there is, in seconds. A match without one goes on for no longer than this once other rooms wait for their turn. */
+export const LONGEST_MATCH = 720;
 const lengthInWords = (seconds: number) => (seconds === 0 ? '不限' : seconds < 120 ? `${seconds} 秒` : `${seconds / 60} 分鐘`);
 const lengthInEnglish = (seconds: number) => (seconds === 0 ? 'No limit' : seconds < 120 ? `${seconds} seconds` : `${seconds / 60} minutes`);
 const DECOYS: Record<string, number> = { few: 0.6, usual: 1, many: 1.7 };
@@ -68,14 +69,19 @@ export const roomSettings: RoomSetting[] = [
     name: '每場時間',
     en: { name: 'Match length' },
     usual: String(classic.seconds ?? 0),
-    options: [60, 120, 180, 300, 480, LONGEST, 0].map((s) => ({
+    options: [60, 120, 180, 300, 480, LONGEST_MATCH, 0].map((s) => ({
       value: String(s),
       name: lengthInWords(s),
-      about: s === 0 ? `打到只剩一件傢俱為止。開「傢俱維修」時最多 ${LONGEST / 60} 分鐘。` : '時間到就結算。',
+      about:
+        s === 0
+          ? `打到只剩一件傢俱為止。有別的房間在排隊時，最多再打 ${LONGEST_MATCH / 60} 分鐘；開「傢俱維修」時，整場最多 ${LONGEST_MATCH / 60} 分鐘。`
+          : '時間到就結算。',
       en: {
         name: lengthInEnglish(s),
         about:
-          s === 0 ? `Until one piece of furniture is left. With Furniture Repair on, ${LONGEST / 60} minutes at most.` : 'Points are counted when time is up.',
+          s === 0
+            ? `Until one piece of furniture is left. While other rooms wait for their turn, ${LONGEST_MATCH / 60} more minutes at most; with Furniture Repair on, ${LONGEST_MATCH / 60} minutes in all.`
+            : 'Points are counted when time is up.',
       },
     })),
   },
@@ -97,7 +103,7 @@ export function modeFor(settings: Record<string, SettingValue>): Mode {
   const mode = modeWith(extras.map((e) => e.id).filter((id) => settings[id] === ON));
   const chosen = settings.seconds === undefined ? mode.seconds : Number(settings.seconds) || null;
   // Where everything is repaired, nothing but the clock ends a match.
-  const seconds = mode.repair ? (chosen ?? LONGEST) : chosen;
+  const seconds = mode.repair ? (chosen ?? LONGEST_MATCH) : chosen;
   return { ...mode, decoys: mode.decoys * (DECOYS[settings.decoys ?? 'usual'] ?? 1), seconds };
 }
 
